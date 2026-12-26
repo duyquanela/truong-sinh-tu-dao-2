@@ -1,0 +1,485 @@
+/**
+ * Server-Authoritative Thin-Client Engine for "Trường Sinh Tu Đạo" (Netlify Fullstack)
+ *
+ * ZERO client-side authority:
+ * - Never writes or trusts game state in localStorage.
+ * - Every mutation is sent as a whitelisted action to POST /api/game (CSRF-protected + HttpOnly Signed Cookie + PostgreSQL RLS).
+ * - Server computes all Qi, Essence, Breakthrough RNG, Cooldowns, Focus timers, and Offline progress using DB NOW().
+ * - Client only interpolates visual progress smoothly between 8-second authoritative server syncs; server snapshot always wins.
+ */
+(function (global) {
+  'use strict';
+
+  const TSTD = (global.TSTD = global.TSTD || {});
+  const { BigNum, Realms, Data, Security } = TSTD;
+
+  const MONTHS_PER_REAL_SEC = 1;
+  const EPOCH_YEARS = 80;
+  const SYNC_INTERVAL_MS = 8000;
+
+  const STATES = new WeakMap();
+  const META = new WeakMap();
+
+  function defaultState() {
+    return {
+      version: 2,
+      initialized: false,
+      name: 'Thanh Phong',
+      gender: 'male',
+      s: 0,
+      highestS: 0,
+      qi: BigNum.zero(),
+      essence: 45,
+      age: 18,
+      bonusLifespan: 0,
+      exposure: 6,
+      stance: 'balanced',
+      sanctuaryId: 'hut',
+      ownedSanctuaries: ['hut'],
+      mindArtId: 'quy_tuc',
+      ownedMindArts: ['quy_tuc'],
+      hasBreakPill: false,
+      puppets: 1,
+      epochProgress: 0,
+      epochPills: 0,
+      epochsSurvived: 0,
+      autoBreakMinor: false,
+      reincarnations: 0,
+      daoFruits: 0,
+      pendingEncounterId: null,
+      pendingDynamicEncounter: null,
+      unlockedMemories: ['mem_1'],
+      daoHistory: [],
+      lifeChronicles: [],
+      createdWorlds: [],
+      logs: [],
+      chatHistory: [],
+      lastBubbleText: 'Ngồi yên, thở đều. Đang đồng bộ linh địa với máy chủ...',
+      spiritMood: 'calm',
+      heartTrialBonus: 0,
+      heartTrialDoneStep: -1,
+      dailyOmen: null,
+      focusSession: null,
+      focusCompletedCount: 0,
+      uiPrefs: { theme: 'dark', fontScale: 'normal' },
+      tone: 'friendly'
+    };
+  }
+
+  function hydrateServerState(raw) {
+    const st = defaultState();
+    if (!raw || typeof raw !== 'object') return st;
+    st.initialized = raw.initialized === true;
+    st.name = String(raw.name || 'Thanh Phong');
+    st.gender = raw.gender === 'female' ? 'female' : 'male';
+    st.s = Number(raw.s) || 0;
+    st.highestS = Math.max(st.s, Number(raw.highestS) || 0);
+    st.qi = BigNum.from(raw.qi || 0);
+    st.essence = Number(raw.essence) || 0;
+    st.age = Number(raw.age) || 18;
+    st.bonusLifespan = Number(raw.bonusLifespan) || 0;
+    st.exposure = Number(raw.exposure) || 0;
+    st.stance = raw.stance || 'balanced';
+    st.sanctuaryId = raw.sanctuaryId || 'hut';
+    st.ownedSanctuaries = Array.isArray(raw.ownedSanctuaries) ? raw.ownedSanctuaries.slice() : ['hut'];
+    st.mindArtId = raw.mindArtId || 'quy_tuc';
+    st.ownedMindArts = Array.isArray(raw.ownedMindArts) ? raw.ownedMindArts.slice() : ['quy_tuc'];
+    st.hasBreakPill = raw.hasBreakPill === true;
+    st.puppets = Number(raw.puppets) || 0;
+    st.epochProgress = Number(raw.epochProgress) || 0;
+    st.epochPills = Number(raw.epochPills) || 0;
+    st.epochsSurvived = Number(raw.epochsSurvived) || 0;
+    st.autoBreakMinor = raw.autoBreakMinor === true;
+    st.reincarnations = Number(raw.reincarnations) || 0;
+    st.daoFruits = Number(raw.daoFruits) || 0;
+    st.pendingEncounterId = raw.pendingEncounterId || null;
+    st.pendingDynamicEncounter = raw.pendingDynamicEncounter ? Object.assign({}, raw.pendingDynamicEncounter) : null;
+    st.unlockedMemories = Array.isArray(raw.unlockedMemories) ? raw.unlockedMemories.slice() : ['mem_1'];
+    st.daoHistory = Array.isArray(raw.daoHistory) ? raw.daoHistory.slice() : [];
+    st.lifeChronicles = Array.isArray(raw.lifeChronicles) ? raw.lifeChronicles.slice() : [];
+    st.createdWorlds = Array.isArray(raw.createdWorlds) ? raw.createdWorlds.slice() : [];
+    st.logs = Array.isArray(raw.logs) ? raw.logs.slice() : [];
+    st.chatHistory = Array.isArray(raw.chatHistory) ? raw.chatHistory.slice() : [];
+    st.lastBubbleText = String(raw.lastBubbleText || st.lastBubbleText);
+    st.spiritMood = raw.spiritMood || 'calm';
+    st.heartTrialBonus = Number(raw.heartTrialBonus) || 0;
+    st.heartTrialDoneStep = typeof raw.heartTrialDoneStep === 'number' ? raw.heartTrialDoneStep : -1;
+    st.dailyOmen = raw.dailyOmen ? Object.assign({}, raw.dailyOmen) : null;
+    st.focusSession = raw.focusSession ? Object.assign({}, raw.focusSession) : null;
+    st.focusCompletedCount = Number(raw.focusCompletedCount) || 0;
+    st.uiPrefs = {
+      theme: raw.uiPrefs && raw.uiPrefs.theme === 'light' ? 'light' : 'dark',
+      fontScale: raw.uiPrefs && raw.uiPrefs.fontScale === 'large' ? 'large' : 'normal'
+    };
+    st.tone = raw.tone === 'classic' ? 'classic' : 'friendly';
+    return st;
+  }
+
+  function buildReadOnlyView(st) {
+    return Object.freeze({
+      version: st.version,
+      initialized: st.initialized,
+      name: st.name,
+      gender: st.gender,
+      s: st.s,
+      highestS: st.highestS,
+      qi: st.qi.clone(),
+      essence: st.essence,
+      age: st.age,
+      bonusLifespan: st.bonusLifespan,
+      exposure: st.exposure,
+      stance: st.stance,
+      sanctuaryId: st.sanctuaryId,
+      ownedSanctuaries: Object.freeze(st.ownedSanctuaries.slice()),
+      mindArtId: st.mindArtId,
+      ownedMindArts: Object.freeze(st.ownedMindArts.slice()),
+      hasBreakPill: st.hasBreakPill,
+      puppets: st.puppets,
+      epochProgress: st.epochProgress,
+      epochPills: st.epochPills,
+      epochsSurvived: st.epochsSurvived,
+      autoBreakMinor: st.autoBreakMinor,
+      reincarnations: st.reincarnations,
+      daoFruits: st.daoFruits,
+      pendingEncounterId: st.pendingEncounterId,
+      pendingDynamicEncounter: st.pendingDynamicEncounter ? Object.freeze(Object.assign({}, st.pendingDynamicEncounter)) : null,
+      unlockedMemories: Object.freeze(st.unlockedMemories.slice()),
+      daoHistory: Object.freeze(st.daoHistory.slice()),
+      lifeChronicles: Object.freeze(st.lifeChronicles.slice()),
+      createdWorlds: Object.freeze(st.createdWorlds.slice()),
+      logs: Object.freeze(st.logs.slice()),
+      chatHistory: Object.freeze(st.chatHistory.slice()),
+      lastBubbleText: st.lastBubbleText,
+      spiritMood: st.spiritMood,
+      heartTrialBonus: st.heartTrialBonus,
+      heartTrialDoneStep: st.heartTrialDoneStep,
+      dailyOmen: st.dailyOmen ? Object.freeze(Object.assign({}, st.dailyOmen)) : null,
+      focusSession: st.focusSession ? Object.freeze(Object.assign({}, st.focusSession)) : null,
+      focusCompletedCount: st.focusCompletedCount,
+      uiPrefs: Object.freeze(Object.assign({}, st.uiPrefs)),
+      tone: st.tone
+    });
+  }
+
+  class AuthoritativeGameEngine {
+    constructor() {
+      STATES.set(this, defaultState());
+      META.set(this, {
+        listeners: new Set(),
+        offlineSummary: null,
+        breakthroughPending: false,
+        lastPerfMs: Security ? Security.perfNow() : performance.now(),
+        lastSyncAt: 0,
+        syncInFlight: false,
+        timer: null,
+        tabLock: null,
+        tabLockedOut: false
+      });
+    }
+
+    get isServerAuthoritative() { return true; }
+    get state() { return buildReadOnlyView(STATES.get(this)); }
+    get offlineSummary() { return META.get(this).offlineSummary; }
+    clearOfflineSummary() { META.get(this).offlineSummary = null; }
+    setBreakthroughPending(flag) { META.get(this).breakthroughPending = !!flag; }
+
+    on(fn) {
+      META.get(this).listeners.add(fn);
+      return () => META.get(this).listeners.delete(fn);
+    }
+
+    emit(event, payload) {
+      META.get(this).listeners.forEach((fn) => {
+        try { fn(event, payload); } catch (err) { console.error('[Engine listener error]', err); }
+      });
+    }
+
+    async _apiCall(action, payload = {}) {
+      const meta = META.get(this);
+      if (meta.tabLockedOut) return { ok: false, msg: 'Phiên đang tạm khóa do mở ở thẻ khác.' };
+      try {
+        const resp = await fetch('/api/game', {
+          method: 'POST',
+          credentials: 'same-origin',
+          referrerPolicy: 'no-referrer',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'TSTD-Client'
+          },
+          body: JSON.stringify({ action, payload })
+        });
+        const data = await resp.json().catch(() => ({ ok: false, msg: `Lỗi máy chủ (${resp.status})` }));
+        if (data && data.state) {
+          STATES.set(this, hydrateServerState(data.state));
+          meta.lastSyncAt = Security ? Security.now() : Date.now();
+          meta.lastPerfMs = Security ? Security.perfNow() : performance.now();
+          if (data.offlineSummary) {
+            meta.offlineSummary = {
+              realSeconds: data.offlineSummary.realSeconds,
+              wasCapped: Boolean(data.offlineSummary.wasCapped),
+              years: data.offlineSummary.years,
+              qiGain: BigNum.from(data.offlineSummary.qiGain || 0),
+              essenceGain: data.offlineSummary.essenceGain
+            };
+            this.emit('offline_return', meta.offlineSummary);
+          }
+          if (data.focusCompleted) this.emit('focus_complete');
+          if (data.lifespanEnded) this.emit('lifespan_ended');
+          this.emit('state');
+        }
+        return data;
+      } catch (err) {
+        return { ok: false, msg: 'Không kết nối được máy chủ. Vui lòng kiểm tra mạng.' };
+      }
+    }
+
+    getSanctuary() { return Data.SANCTUARIES.find((x) => x.id === STATES.get(this).sanctuaryId) || Data.SANCTUARIES[0]; }
+    getMindArt() { return Data.MIND_ARTS.find((x) => x.id === STATES.get(this).mindArtId) || Data.MIND_ARTS[0]; }
+    getStance() { return Data.STANCES.find((x) => x.id === STATES.get(this).stance) || Data.STANCES[1]; }
+    getRealm() { return Realms.getRealmInfo(STATES.get(this).s); }
+    getMaxLifespan() {
+      const r = this.getRealm();
+      return r.isImmortalLifespan ? Infinity : r.lifespan + STATES.get(this).bonusLifespan;
+    }
+    getDaoFruitMult() {
+      const f = Math.max(0, STATES.get(this).daoFruits || 0);
+      return f === 0 ? 1.0 : 1 + Math.log2(1 + f * 0.85) * 0.48;
+    }
+    getQiPerSec() {
+      const st = STATES.get(this);
+      const base = Realms.getNaturalBaseQiPerSec(st.s);
+      const calmMult = st.exposure <= 20 ? 1.2 : st.exposure >= 75 ? 0.82 : 1.0;
+      const focusMult = st.focusSession ? 1.15 : 1.0;
+      const omenQiMult = st.dailyOmen ? (st.dailyOmen.qiMult || 1.0) : 1.0;
+      return base.mul(this.getSanctuary().qiMult * this.getMindArt().qiMult * this.getStance().qiMult * calmMult * focusMult * omenQiMult * this.getDaoFruitMult());
+    }
+    getEssencePerYear() {
+      const st = STATES.get(this);
+      const omenEssMult = st.dailyOmen ? (st.dailyOmen.essenceMult || 1.0) : 1.0;
+      return Math.round(6.0 * this.getSanctuary().qiMult * Realms.getEconomyScale(st.s) * omenEssMult * 10) / 10;
+    }
+    getDaoCoreBonus() {
+      const ratio = STATES.get(this).qi.ratio(this.getRealm().requiredQi);
+      return ratio <= 1 ? 0 : Math.min(0.3, (ratio - 1) * 0.3);
+    }
+    getBreakthroughChance() {
+      const st = STATES.get(this);
+      let chance = this.getRealm().baseBreakChance + this.getDaoCoreBonus() + this.getMindArt().breakBonus + this.getStance().breakBonus;
+      if (st.exposure <= 20) chance += 0.1;
+      else if (st.exposure >= 60) chance -= (st.exposure - 50) * 0.0045;
+      if (st.hasBreakPill) chance += 0.18;
+      if (st.dailyOmen && st.dailyOmen.breakBonus) chance += st.dailyOmen.breakBonus;
+      if (st.heartTrialDoneStep === st.s && st.heartTrialBonus > 0) chance += Math.min(0.08, st.heartTrialBonus);
+      chance += Math.min(0.1, st.daoFruits * 0.02);
+      return Math.max(0.15, Math.min(0.999, chance));
+    }
+    getEpochChance() {
+      const st = STATES.get(this);
+      let chance = 0.68 + this.getDaoCoreBonus() * 0.8 + this.getMindArt().breakBonus + this.getStance().breakBonus;
+      if (st.exposure <= 20) chance += 0.14;
+      else if (st.exposure >= 60) chance -= 0.16;
+      chance += (st.epochPills || 0) * 0.12 + Math.min(0.1, st.daoFruits * 0.02);
+      return Math.max(0.2, Math.min(0.995, chance));
+    }
+    getProvisionCost(id) {
+      const item = Data.PROVISIONS.find((x) => x.id === id);
+      return item ? Math.round(item.baseCost * Realms.getEconomyScale(STATES.get(this).s)) : 0;
+    }
+    getPendingEncounter() {
+      const st = STATES.get(this);
+      if (st.pendingDynamicEncounter) return st.pendingDynamicEncounter;
+      return st.pendingEncounterId ? Data.ENCOUNTERS.find((e) => e.id === st.pendingEncounterId) || null : null;
+    }
+    getSnapshot() {
+      const st = STATES.get(this);
+      const realm = this.getRealm();
+      return {
+        name: st.name,
+        gender: st.gender,
+        realm,
+        qiFormatted: st.qi.format(),
+        reqFormatted: realm.requiredQi.format(),
+        qiPct: st.qi.ratio(realm.requiredQi),
+        daoCoreBonus: this.getDaoCoreBonus(),
+        breakChance: this.getBreakthroughChance(),
+        hasBreakPill: st.hasBreakPill,
+        puppets: st.puppets,
+        age: st.age,
+        maxLifespan: this.getMaxLifespan(),
+        epochProgress: st.epochProgress,
+        epochPills: st.epochPills,
+        exposure: st.exposure,
+        stanceName: this.getStance().name,
+        sanctuaryName: this.getSanctuary().name,
+        mindArtName: this.getMindArt().name,
+        reincarnations: st.reincarnations,
+        daoFruits: st.daoFruits,
+        pendingEncounter: this.getPendingEncounter(),
+        recentLogs: st.logs.slice(0, 6).map((l) => `Năm ${l.year}: ${l.text}`)
+      };
+    }
+
+    canAttemptBreakthrough() {
+      const meta = META.get(this);
+      if (meta.tabLockedOut || meta.breakthroughPending) return { ok: false, reason: 'busy' };
+      const realm = this.getRealm();
+      if (STATES.get(this).qi.lt(realm.requiredQi)) return { ok: false, reason: 'not_enough_qi' };
+      return { ok: true, realm, needsTribulationSequence: realm.isMajorBreakthrough || realm.isAscension };
+    }
+
+    async setupCultivator(name, gender) { return this._apiCall('setup', { name, gender }); }
+    async setName(name) { return this._apiCall('set_profile', { name }); }
+    async setGender(gender) { return this._apiCall('set_profile', { gender }); }
+    async setTone(tone) { return this._apiCall('set_profile', { tone }); }
+    async setStance(stanceId) { return this._apiCall('stance', { stanceId }); }
+    async setAutoBreakMinor(autoBreakMinor) { return this._apiCall('set_prefs', { autoBreakMinor }); }
+    async setUIPref(partial) { return this._apiCall('set_prefs', partial || {}); }
+    needsHeartTrial() {
+      const st = STATES.get(this);
+      const realm = this.getRealm();
+      return (realm.isMajorBreakthrough || realm.isAscension) && st.heartTrialDoneStep !== st.s;
+    }
+
+    async startFocusSession(presetId, goal = '') { return this._apiCall('focus_start', { presetId, goal }); }
+    async cancelFocusSession() { return this._apiCall('focus_cancel', {}); }
+    async submitHeartTrial(answer) {
+      const res = await this._apiCall('heart_trial', { answer });
+      return res.ok ? Object.assign({ ok: true }, res.actionResult || {}) : { ok: false, msg: res.msg };
+    }
+    async castDailyDivination() {
+      const res = await this._apiCall('divination', {});
+      return res.ok ? Object.assign({ ok: true }, res.actionResult || {}) : { ok: false, msg: res.msg };
+    }
+    async nameChaosWorld(worldName) {
+      const res = await this._apiCall('name_world', { worldName });
+      return res.ok ? Object.assign({ ok: true }, res.actionResult || {}) : { ok: false, msg: res.msg };
+    }
+    async selectSanctuary(id) { return this._apiCall('sanctuary', { id }); }
+    async selectMindArt(id) { return this._apiCall('mind_art', { id }); }
+    async useProvision(id) { return this._apiCall('provision', { id }); }
+    async resetAll() { return this._apiCall('reset', {}); }
+    async createTransferCode() { return this._apiCall('transfer_create', {}); }
+    async claimTransferCode(code) { return this._apiCall('transfer_claim', { code }); }
+
+    async meditateBreath() {
+      const res = await this._apiCall('breath', {});
+      if (res.ok && res.actionResult && res.actionResult.gain) {
+        return { ok: true, gain: BigNum.from(res.actionResult.gain) };
+      }
+      return { ok: false, remainingMs: (res.data && res.data.remainingMs) || 2000 };
+    }
+
+    async attemptBreakthrough() {
+      const res = await this._apiCall('breakthrough', {});
+      if (!res.ok) return { ok: false, msg: res.msg };
+      const d = res.actionResult || {};
+      return Object.assign({ ok: true }, d);
+    }
+
+    async attemptEpochTribulation() {
+      const res = await this._apiCall('epoch', {});
+      if (!res.ok) return { ok: false, msg: res.msg };
+      return Object.assign({ ok: true }, res.actionResult || {});
+    }
+
+    async resolveEncounter(choiceIndex) {
+      const res = await this._apiCall('encounter', { choiceIndex });
+      return res.ok ? (res.actionResult || { failed: false }) : null;
+    }
+
+    async reincarnate() {
+      const res = await this._apiCall('reincarnate', {});
+      return res.ok ? Object.assign({ ok: true }, res.actionResult || {}) : { ok: false, msg: res.msg };
+    }
+
+    async sendUserChat(text) {
+      const clean = Security ? Security.sanitizeText(text, 400) : String(text || '').trim().slice(0, 400);
+      if (!clean) return;
+      this.emit('chat_loading', true);
+      try {
+        const resp = await fetch('/api/spirit-chat', {
+          method: 'POST',
+          credentials: 'same-origin',
+          referrerPolicy: 'no-referrer',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'TSTD-Client'
+          },
+          body: JSON.stringify({ userText: clean, tone: STATES.get(this).tone })
+        });
+        const data = await resp.json().catch(() => null);
+        if (data && data.ok && data.state) {
+          STATES.set(this, hydrateServerState(data.state));
+          if (data.mood) this.emit('mood_change', data.mood);
+          this.emit('chat', { role: 'assistant', text: data.reply });
+          this.emit('state');
+        }
+      } catch (_) {
+        this.emit('tamper_detected', { msg: 'Không kết nối được máy chủ Mặc Ngọc AI.' });
+      } finally {
+        this.emit('chat_loading', false);
+      }
+    }
+
+    _visualInterpolate(dtSec) {
+      const st = STATES.get(this);
+      if (!st.initialized || dtSec <= 0) return;
+      const realm = this.getRealm();
+      if (!realm.isImmortalLifespan && st.age >= this.getMaxLifespan()) return;
+      const maxCap = realm.requiredQi.mul(2.5);
+      let nextQi = st.qi.add(this.getQiPerSec().mul(dtSec));
+      if (nextQi.gt(maxCap)) nextQi = maxCap;
+      st.qi = nextQi;
+      const dYears = (dtSec * MONTHS_PER_REAL_SEC) / 12;
+      st.essence += this.getEssencePerYear() * dYears;
+      st.age += dYears;
+      if (realm.isImmortalLifespan) st.epochProgress = Math.min(100, st.epochProgress + (dYears / EPOCH_YEARS) * 100);
+      if (st.focusSession) st.focusSession.elapsedSec = Math.min(st.focusSession.durationSec, (st.focusSession.elapsedSec || 0) + dtSec);
+    }
+
+    async start() {
+      const meta = META.get(this);
+      if (Security) {
+        meta.tabLock = Security.createTabLock(() => {
+          meta.tabLockedOut = true;
+          this.emit('tab_locked');
+        });
+      }
+
+      await this._apiCall('sync', {});
+
+      meta.lastPerfMs = Security ? Security.perfNow() : performance.now();
+      const setInt = Security ? Security.setInterval : setInterval;
+      meta.timer = setInt(() => {
+        if (meta.tabLockedOut) return;
+        const pNow = Security ? Security.perfNow() : performance.now();
+        const dt = Math.min(1.0, Math.max(0, (pNow - meta.lastPerfMs) / 1000));
+        meta.lastPerfMs = pNow;
+        this._visualInterpolate(dt);
+        this.emit('tick');
+
+        const wNow = Security ? Security.now() : Date.now();
+        if (!meta.syncInFlight && !document.hidden && wNow - meta.lastSyncAt >= SYNC_INTERVAL_MS) {
+          meta.syncInFlight = true;
+          this._apiCall('sync', {}).finally(() => { meta.syncInFlight = false; });
+        }
+      }, 200);
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && !meta.tabLockedOut) {
+          this._apiCall('sync', {});
+        }
+      });
+    }
+
+    async reclaimTabLock() {
+      const meta = META.get(this);
+      if (meta.tabLock) meta.tabLock.reclaim();
+      meta.tabLockedOut = false;
+      await this._apiCall('sync', {});
+    }
+  }
+
+  Object.freeze(AuthoritativeGameEngine.prototype);
+  TSTD.GameEngine = Object.freeze(AuthoritativeGameEngine);
+})(window);

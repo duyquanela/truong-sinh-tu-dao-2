@@ -1,0 +1,1276 @@
+/**
+ * Hardened UI Controller v2 for "Trường Sinh Tu Đạo"
+ * Works cleanly in BOTH:
+ * 1. Static Hardened Mode (local HMAC-SHA256 sealed TSTD2 saves)
+ * 2. Fullstack Netlify Server-Authoritative Mode (engine.isServerAuthoritative === true, uses Transfer Codes & Server AI Proxy)
+ *
+ * Security: captures TSTD modules on boot and immediately locks/scrubs window.TSTD.
+ */
+(function (global) {
+  'use strict';
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const TSTD = global.TSTD;
+    if (!TSTD || !TSTD.GameEngine || !TSTD.Realms || !TSTD.Data || !TSTD.AICompanion || !TSTD.CultivatorCanvas) return;
+
+    const { Realms, Data, AICompanion, GameEngine, CultivatorCanvas, ZenAudio } = TSTD;
+
+    // Lock & scrub global namespace immediately so DevTools console has no handle to internal game modules
+    try {
+      Object.defineProperty(global, 'TSTD', { value: Object.freeze({}), writable: false, configurable: false });
+    } catch (_) {
+      try { delete global.TSTD; } catch (__) {}
+    }
+
+    const engine = new GameEngine();
+    const isServerAuth = Boolean(engine.isServerAuthoritative);
+    const audio = ZenAudio ? new ZenAudio() : null;
+
+    const el = {
+      hdrRealmName: document.getElementById('hdrRealmName'),
+      hdrTierBadge: document.getElementById('hdrTierBadge'),
+      hdrLifeIcon: document.getElementById('hdrLifeIcon'),
+      hdrLifespan: document.getElementById('hdrLifespan'),
+      hdrEssence: document.getElementById('hdrEssence'),
+      btnAudioToggle: document.getElementById('btnAudioToggle'),
+      iconAudioOff: document.getElementById('iconAudioOff'),
+      iconAudioOn: document.getElementById('iconAudioOn'),
+      btnFocusOpen: document.getElementById('btnFocusOpen'),
+      btnGuideOpen: document.getElementById('btnGuideOpen'),
+      btnSettingsQuick: document.getElementById('btnSettingsQuick'),
+      btnZenToggle: document.getElementById('btnZenToggle'),
+      btnZenExit: document.getElementById('btnZenExit'),
+
+      panelWorld: document.getElementById('panelWorld'),
+      panelStage: document.getElementById('panelStage'),
+      panelRight: document.getElementById('panelRight'),
+      subpaneChat: document.getElementById('subpaneChat'),
+      subpaneSanctuary: document.getElementById('subpaneSanctuary'),
+      subpaneDao: document.getElementById('subpaneDao'),
+
+      worldSubLogs: document.getElementById('worldSubLogs'),
+      worldSubMemories: document.getElementById('worldSubMemories'),
+      worldSubHistory: document.getElementById('worldSubHistory'),
+      encounterBox: document.getElementById('encounterBox'),
+      worldAgeTag: document.getElementById('worldAgeTag'),
+      worldLogList: document.getElementById('worldLogList'),
+      memoryCountTag: document.getElementById('memoryCountTag'),
+      memoryList: document.getElementById('memoryList'),
+      historyLifeTag: document.getElementById('historyLifeTag'),
+      daoHistoryList: document.getElementById('daoHistoryList'),
+      mobileDaoFruitTag: document.getElementById('mobileDaoFruitTag'),
+      mobileProfileMount: document.getElementById('mobileProfileMount'),
+      desktopProfileMount: document.getElementById('desktopProfileMount'),
+
+      stageViewport: document.getElementById('stageViewport'),
+      cultivatorArt: document.getElementById('cultivatorArt'),
+      qiCanvas: document.getElementById('qiCanvas'),
+      exposureChip: document.getElementById('exposureChip'),
+      exposureChipText: document.getElementById('exposureChipText'),
+      focusTimerChip: document.getElementById('focusTimerChip'),
+      focusTimerText: document.getElementById('focusTimerText'),
+      sanctuaryChipText: document.getElementById('sanctuaryChipText'),
+      spiritBubble: document.getElementById('spiritBubble'),
+      spiritModeBadge: document.getElementById('spiritModeBadge'),
+      spiritBubbleText: document.getElementById('spiritBubbleText'),
+
+      stageEncounterAlert: document.getElementById('stageEncounterAlert'),
+      stageEncounterTitle: document.getElementById('stageEncounterTitle'),
+      epochAlertBar: document.getElementById('epochAlertBar'),
+      epochLabelText: document.getElementById('epochLabelText'),
+      btnEpochNow: document.getElementById('btnEpochNow'),
+      epochFill: document.getElementById('epochFill'),
+
+      qiCurText: document.getElementById('qiCurText'),
+      qiReqText: document.getElementById('qiReqText'),
+      qiNameText: document.getElementById('qiNameText'),
+      qiRateText: document.getElementById('qiRateText'),
+      qiBarFill: document.getElementById('qiBarFill'),
+      qiBarCore: document.getElementById('qiBarCore'),
+      breakChanceMini: document.getElementById('breakChanceMini'),
+      btnBreakthrough: document.getElementById('btnBreakthrough'),
+      btnBreakLabel: document.getElementById('btnBreakLabel'),
+      btnQuickAskSpirit: document.getElementById('btnQuickAskSpirit'),
+      miniLogText: document.getElementById('miniLogText'),
+
+      chatAiStatus: document.getElementById('chatAiStatus'),
+      spiritStageTag: document.getElementById('spiritStageTag'),
+      spiritMoodTag: document.getElementById('spiritMoodTag'),
+      btnDivination: document.getElementById('btnDivination'),
+      btnOpenAiConfig: document.getElementById('btnOpenAiConfig'),
+      chatMessages: document.getElementById('chatMessages'),
+      quickPromptsBar: document.getElementById('quickPromptsBar'),
+      chatForm: document.getElementById('chatForm'),
+      chatInput: document.getElementById('chatInput'),
+      btnChatSend: document.getElementById('btnChatSend'),
+
+      sanctuaryCurrencyTag: document.getElementById('sanctuaryCurrencyTag'),
+      provisionsList: document.getElementById('provisionsList'),
+      sanctuaryList: document.getElementById('sanctuaryList'),
+      mindArtList: document.getElementById('mindArtList'),
+
+      navBadgeChat: document.getElementById('navBadgeChat'),
+      navBadgeWorld: document.getElementById('navBadgeWorld'),
+
+      modalOnboarding: document.getElementById('modalOnboarding'),
+      inputDaoName: document.getElementById('inputDaoName'),
+      btnStartDao: document.getElementById('btnStartDao'),
+      btnToggleOnboardImport: document.getElementById('btnToggleOnboardImport'),
+      onboardImportBox: document.getElementById('onboardImportBox'),
+      onboardImportText: document.getElementById('onboardImportText'),
+      btnOnboardImportCode: document.getElementById('btnOnboardImportCode'),
+      btnOnboardImportFile: document.getElementById('btnOnboardImportFile'),
+      onboardFileInput: document.getElementById('onboardFileInput'),
+
+      modalOffline: document.getElementById('modalOffline'),
+      offlineTimeSub: document.getElementById('offlineTimeSub'),
+      offlineQiVal: document.getElementById('offlineQiVal'),
+      offlineEssenceVal: document.getElementById('offlineEssenceVal'),
+      offlineSpiritMsg: document.getElementById('offlineSpiritMsg'),
+      btnCloseOffline: document.getElementById('btnCloseOffline'),
+
+      modalReincarnate: document.getElementById('modalReincarnate'),
+      reincDesc: document.getElementById('reincDesc'),
+      btnCancelReincarnate: document.getElementById('btnCancelReincarnate'),
+      btnConfirmReincarnate: document.getElementById('btnConfirmReincarnate'),
+
+      modalFocus: document.getElementById('modalFocus'),
+      focusModalBody: document.getElementById('focusModalBody'),
+      btnCloseFocus: document.getElementById('btnCloseFocus'),
+
+      modalGuide: document.getElementById('modalGuide'),
+      guideList: document.getElementById('guideList'),
+      btnCloseGuide: document.getElementById('btnCloseGuide'),
+
+      modalHeartTrial: document.getElementById('modalHeartTrial'),
+      heartTrialQuestion: document.getElementById('heartTrialQuestion'),
+      heartTrialQuickList: document.getElementById('heartTrialQuickList'),
+      heartTrialInput: document.getElementById('heartTrialInput'),
+      btnHeartTrialSkip: document.getElementById('btnHeartTrialSkip'),
+      btnHeartTrialSubmit: document.getElementById('btnHeartTrialSubmit'),
+
+      modalTabLock: document.getElementById('modalTabLock'),
+      btnReclaimTab: document.getElementById('btnReclaimTab'),
+
+      toast: document.getElementById('toast')
+    };
+
+    let currentMobileTab = 'stage';
+    let selectedOnboardingGender = 'male';
+    let currentArtSrc = '';
+    let toastTimer = null;
+    let chatLoading = false;
+    let pendingReincIsNatural = false;
+    let lastQuickPromptKey = '';
+
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/`/g, '&#96;');
+    }
+
+    function showToast(msg, duration = 2900) {
+      if (!el.toast) return;
+      el.toast.textContent = String(msg || '');
+      el.toast.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.toast.classList.remove('show'), duration);
+    }
+
+    function spawnWhisper(x, y, text) {
+      if (!el.stageViewport) return;
+      const node = document.createElement('div');
+      node.className = 'floating-whisper mono';
+      node.style.left = `${x}px`;
+      node.style.top = `${y}px`;
+      node.textContent = text;
+      el.stageViewport.appendChild(node);
+      setTimeout(() => node.remove(), 1550);
+    }
+
+    function applyUIPrefs(prefs) {
+      const p = prefs || { theme: 'dark', fontScale: 'normal' };
+      document.documentElement.dataset.theme = p.theme === 'light' ? 'light' : 'dark';
+      document.documentElement.dataset.font = p.fontScale === 'large' ? 'large' : 'normal';
+    }
+
+    function updateAudioIcons() {
+      if (!audio || !el.iconAudioOff || !el.iconAudioOn) return;
+      el.iconAudioOff.style.display = audio.enabled ? 'none' : 'block';
+      el.iconAudioOn.style.display = audio.enabled ? 'block' : 'none';
+    }
+
+    const canvasScene = new CultivatorCanvas(el.qiCanvas, el.stageViewport, el.cultivatorArt, {
+      onSpiritTap: () => {
+        if (audio) audio.playJadeChime();
+        openChatPanel();
+      },
+      onMeditateTap: async (x, y) => {
+        if (audio) audio.unlockIfEnabled();
+        const res = await Promise.resolve(engine.meditateBreath());
+        if (res && res.ok) {
+          canvasScene.triggerBreathRipple();
+          canvasScene.startBreathCooldown(4000);
+          if (audio) audio.playBreath();
+          spawnWhisper(x, y, `+${res.gain.format()} ${engine.getRealm().tier.qiName}`);
+        } else if (res && res.remainingMs) {
+          spawnWhisper(x, y, `Điều tức... (${(res.remainingMs / 1000).toFixed(1)}s)`);
+        }
+      },
+      onThunderStrike: () => { if (audio) audio.playThunder(); }
+    });
+
+    function setMobileTab(tab) {
+      currentMobileTab = tab;
+      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.mtab === tab));
+      el.panelStage.classList.toggle('mobile-active', tab === 'stage');
+      el.panelWorld.classList.toggle('mobile-active', tab === 'world');
+      el.panelRight.classList.toggle('mobile-active', tab === 'chat' || tab === 'sanctuary');
+      if (tab === 'chat') { setDesktopRightTab('chat'); el.navBadgeChat.style.display = 'none'; }
+      else if (tab === 'sanctuary') setDesktopRightTab('sanctuary');
+      else if (tab === 'world') el.navBadgeWorld.style.display = 'none';
+      if (tab === 'stage') setTimeout(() => canvasScene.resize(), 40);
+    }
+
+    function setDesktopRightTab(rtab) {
+      document.querySelectorAll('.dtab-btn').forEach((b) => b.classList.toggle('active', b.dataset.rtab === rtab));
+      el.subpaneChat.classList.toggle('active', rtab === 'chat');
+      el.subpaneSanctuary.classList.toggle('active', rtab === 'sanctuary');
+      el.subpaneDao.classList.toggle('active', rtab === 'dao');
+      if (rtab === 'chat') scrollChatBottom();
+    }
+
+    function setWorldSubtab(wtab) {
+      document.querySelectorAll('.wtab-btn').forEach((b) => b.classList.toggle('active', b.dataset.wtab === wtab));
+      el.worldSubLogs.classList.toggle('active', wtab === 'logs');
+      el.worldSubMemories.classList.toggle('active', wtab === 'memories');
+      el.worldSubHistory.classList.toggle('active', wtab === 'history');
+    }
+
+    function openChatPanel() {
+      if (window.innerWidth < 1024) setMobileTab('chat');
+      else setDesktopRightTab('chat');
+      el.chatInput.focus();
+    }
+
+    function openDaoSettingsPanel() {
+      if (window.innerWidth < 1024) {
+        setMobileTab('world');
+        setTimeout(() => el.mobileProfileMount.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+      } else setDesktopRightTab('dao');
+    }
+
+    document.querySelectorAll('.nav-btn').forEach((btn) => btn.addEventListener('click', () => setMobileTab(btn.dataset.mtab)));
+    document.querySelectorAll('.dtab-btn').forEach((btn) => btn.addEventListener('click', () => setDesktopRightTab(btn.dataset.rtab)));
+    document.querySelectorAll('.wtab-btn').forEach((btn) => btn.addEventListener('click', () => setWorldSubtab(btn.dataset.wtab)));
+
+    document.querySelectorAll('.stance-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await Promise.resolve(engine.setStance(btn.dataset.stance));
+        const stObj = Data.STANCES.find((s) => s.id === btn.dataset.stance);
+        if (stObj) showToast(`Tư thế: ${stObj.name}`);
+      });
+    });
+
+    el.btnAudioToggle?.addEventListener('click', () => {
+      if (!audio) return;
+      const on = audio.toggle();
+      audio.setSanctuary(engine.state.sanctuaryId);
+      updateAudioIcons();
+      showToast(on ? 'Đã bật âm thanh thiền định.' : 'Đã tắt âm thanh.');
+    });
+
+    el.btnZenToggle?.addEventListener('click', () => { document.body.classList.add('zen-mode'); setTimeout(() => canvasScene.resize(), 50); });
+    el.btnZenExit?.addEventListener('click', () => { document.body.classList.remove('zen-mode'); setTimeout(() => canvasScene.resize(), 50); });
+    el.btnSettingsQuick?.addEventListener('click', openDaoSettingsPanel);
+    el.spiritBubble?.addEventListener('click', openChatPanel);
+    el.btnQuickAskSpirit?.addEventListener('click', openChatPanel);
+    el.btnOpenAiConfig?.addEventListener('click', openDaoSettingsPanel);
+    el.stageEncounterAlert?.addEventListener('click', () => {
+      if (window.innerWidth < 1024) setMobileTab('world');
+      setWorldSubtab('logs');
+    });
+
+    el.btnDivination?.addEventListener('click', async () => {
+      if (!engine.castDailyDivination) return;
+      const res = await Promise.resolve(engine.castDailyDivination());
+      if (!res || !res.ok) {
+        showToast((res && res.msg) || 'Hôm nay đã gieo Quẻ Thiên Cơ rồi!', 3500);
+        return;
+      }
+      if (audio) audio.playJadeChime();
+      canvasScene.pulseSpiritOrb();
+      showToast(`☯ ${res.omen.name}: ${res.omen.desc}`, 4600);
+      renderAll();
+    });
+
+    function renderFocusModal() {
+      const sess = engine.state.focusSession;
+      if (sess) {
+        const remainSec = Math.max(0, Math.ceil(sess.durationSec - (sess.elapsedSec || 0)));
+        const mm = String(Math.floor(remainSec / 60)).padStart(2, '0');
+        const ss = String(remainSec % 60).padStart(2, '0');
+        el.focusModalBody.innerHTML = `
+          <div class="card highlight" style="text-align:center">
+            <div class="serif" style="color:var(--gold); font-size:1.05em">${escapeHtml(sess.label)}</div>
+            ${sess.goal ? `<div style="font-size:12.5px; color:var(--text); margin-top:4px">Mục tiêu: <strong>${escapeHtml(sess.goal)}</strong></div>` : ''}
+            <div class="mono" style="font-size:2em; color:var(--accent); margin:10px 0">${mm}:${ss}</div>
+            <div class="card-desc">Đang định tâm (+15% tốc độ hấp thu). Chống chỉnh đồng hồ.</div>
+            <button id="btnCancelFocusNow" class="action-btn danger" style="margin-top:12px; width:100%">Hủy Phiên Này</button>
+          </div>`;
+        document.getElementById('btnCancelFocusNow')?.addEventListener('click', async () => {
+          await Promise.resolve(engine.cancelFocusSession());
+          renderFocusModal();
+          showToast('Đã hủy phiên Bế Quan Tập Trung.');
+        });
+      } else {
+        el.focusModalBody.innerHTML = `
+          <div class="card" style="margin-bottom:4px">
+            <label class="field-label" for="focusGoalInput" style="margin-top:0">Mục tiêu đời thực của phiên này (tùy chọn)</label>
+            <input id="focusGoalInput" class="field-input" type="text" maxlength="60" placeholder="VD: Đọc xong chương 3, hoàn thành báo cáo..." />
+          </div>` + Data.FOCUS_PRESETS.map((p) => `
+          <div class="card">
+            <div class="card-title">
+              <span>${escapeHtml(p.label)}</span>
+              <button class="action-btn" data-focus-id="${escapeHtml(p.id)}">Bắt Đầu</button>
+            </div>
+            <div class="card-desc">Hoàn thành nhận +${Math.round(p.qiPctReward * 100)}% linh khí, +${p.essenceYears} năm tài nguyên và -12% Độ Bộc Lộ.</div>
+          </div>`).join('');
+        el.focusModalBody.querySelectorAll('[data-focus-id]').forEach((b) => {
+          b.addEventListener('click', async () => {
+            const goalEl = document.getElementById('focusGoalInput');
+            const goalVal = goalEl ? goalEl.value.trim() : '';
+            const res = await Promise.resolve(engine.startFocusSession(b.dataset.focusId, goalVal));
+            if (res && res.ok) {
+              if (audio) audio.playJadeChime();
+              el.modalFocus.classList.remove('open');
+              showToast(goalVal ? `Bế quan vì mục tiêu "${goalVal}"!` : 'Bắt đầu Bế Quan Tập Trung!');
+            }
+          });
+        });
+      }
+    }
+
+    el.btnFocusOpen?.addEventListener('click', () => { renderFocusModal(); el.modalFocus.classList.add('open'); });
+    el.focusTimerChip?.addEventListener('click', () => { renderFocusModal(); el.modalFocus.classList.add('open'); });
+    el.btnCloseFocus?.addEventListener('click', () => el.modalFocus.classList.remove('open'));
+
+    el.btnGuideOpen?.addEventListener('click', () => {
+      el.guideList.innerHTML = Data.GLOSSARY.map((g) => `
+        <div class="card">
+          <div class="card-title" style="color:var(--gold)">${escapeHtml(g.term)}</div>
+          <div class="card-desc">${escapeHtml(g.explain)}</div>
+        </div>`).join('');
+      el.modalGuide.classList.add('open');
+    });
+    el.btnCloseGuide?.addEventListener('click', () => el.modalGuide.classList.remove('open'));
+
+    el.btnReclaimTab?.addEventListener('click', () => {
+      el.modalTabLock?.classList.remove('open');
+      if (engine.reclaimTabLock) engine.reclaimTabLock();
+      showToast('Đã đồng bộ lại dữ liệu mới nhất tại thẻ này.');
+    });
+
+    function executeBreakthroughResult(res) {
+      if (engine.setBreakthroughPending) engine.setBreakthroughPending(false);
+      el.btnBreakthrough.disabled = false;
+      if (!res || !res.ok) {
+        if (res && res.msg) showToast(res.msg);
+        return;
+      }
+      if (res.success) {
+        canvasScene.triggerBreakthroughVFX(res.ascended);
+        if (audio) audio.playTempleBell(res.ascended);
+        const realmTitle = res.nextRealm ? res.nextRealm.fullName : (res.nextRealmName || engine.getRealm().fullName);
+        const tierTitle = res.nextRealm ? res.nextRealm.tierName : (res.nextTierName || engine.getRealm().tierName);
+        showToast(res.ascended ? `Phi thăng ${tierTitle} · ${realmTitle}!` : `Đột phá thành công: ${realmTitle}!`);
+      } else {
+        if (audio) audio.playWarning();
+        showToast(res.savedByPuppet ? 'Thế Thân Khôi Lỗi đã đỡ kiếp nạn thay ngươi!' : 'Đột phá chưa thành! Hãy nén thêm Đạo Cơ.');
+      }
+    }
+
+    async function runBreakthroughFlow(check) {
+      if (check.needsTribulationSequence) {
+        if (engine.setBreakthroughPending) engine.setBreakthroughPending(true);
+        el.btnBreakthrough.disabled = true;
+        el.btnBreakLabel.textContent = check.realm.isAscension ? 'Đang Độ Lôi Kiếp Phi Thăng...' : 'Đang Vượt Đại Kiếp...';
+        canvasScene.triggerTribulationSequence(check.realm.isAscension, async () => {
+          executeBreakthroughResult(await Promise.resolve(engine.attemptBreakthrough()));
+        });
+      } else {
+        el.btnBreakthrough.disabled = true;
+        executeBreakthroughResult(await Promise.resolve(engine.attemptBreakthrough()));
+      }
+    }
+
+    function openHeartTrialModal(check) {
+      const pool = (Data.HEART_TRIALS && Data.HEART_TRIALS[check.realm.tierId]) || Data.HEART_TRIALS.mortal;
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      el.heartTrialQuestion.textContent = picked.q;
+      el.heartTrialInput.value = '';
+      el.heartTrialQuickList.innerHTML = picked.quick.map((qText) => `
+        <button type="button" class="choice-btn" data-ht-quick="${escapeHtml(qText)}">
+          <span>${escapeHtml(qText)}</span>
+        </button>`).join('');
+      el.heartTrialQuickList.querySelectorAll('[data-ht-quick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          el.heartTrialInput.value = btn.dataset.htQuick;
+          el.heartTrialInput.focus();
+        });
+      });
+      el.modalHeartTrial.classList.add('open');
+    }
+
+    el.btnHeartTrialSkip?.addEventListener('click', () => {
+      el.modalHeartTrial.classList.remove('open');
+      const check = engine.canAttemptBreakthrough();
+      if (check.ok) runBreakthroughFlow(check);
+    });
+
+    el.btnHeartTrialSubmit?.addEventListener('click', async () => {
+      const ans = (el.heartTrialInput.value || '').trim();
+      if (!ans) {
+        showToast('Hãy chọn 1 đạo tâm hoặc tự nhập câu trả lời!');
+        return;
+      }
+      const trialRes = await Promise.resolve(engine.submitHeartTrial(ans));
+      el.modalHeartTrial.classList.remove('open');
+      if (trialRes && trialRes.ok) showToast(`${trialRes.reply}`, 3800);
+      const check = engine.canAttemptBreakthrough();
+      if (check.ok) runBreakthroughFlow(check);
+    });
+
+    el.btnBreakthrough?.addEventListener('click', async () => {
+      if (audio) audio.unlockIfEnabled();
+      const check = engine.canAttemptBreakthrough();
+      if (!check.ok) {
+        if (check.reason === 'not_enough_qi') showToast('Linh khí trong đan điền chưa đủ để đột phá.');
+        return;
+      }
+      if (check.needsTribulationSequence && engine.needsHeartTrial && engine.needsHeartTrial() && el.modalHeartTrial) {
+        openHeartTrialModal(check);
+        return;
+      }
+      runBreakthroughFlow(check);
+    });
+
+    el.btnEpochNow?.addEventListener('click', async () => {
+      const res = await Promise.resolve(engine.attemptEpochTribulation());
+      if (res && res.ok) {
+        if (res.success) { canvasScene.triggerBreakthroughVFX(true); if (audio) audio.playTempleBell(true); showToast('Vượt qua Kỷ Nguyên Kiếp thành công!'); }
+        else { if (audio) audio.playWarning(); showToast(res.savedByPuppet ? 'Thế Thân Khôi Lỗi đã hóa giải Kỷ Nguyên Kiếp!' : 'Kỷ Nguyên Kiếp làm tiên khí dao động!'); }
+      }
+    });
+
+    document.querySelectorAll('.gender-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        selectedOnboardingGender = card.dataset.gender;
+        document.querySelectorAll('.gender-card').forEach((c) => c.classList.toggle('selected', c === card));
+      });
+    });
+
+    el.btnStartDao?.addEventListener('click', async () => {
+      await Promise.resolve(engine.setupCultivator(el.inputDaoName.value, selectedOnboardingGender));
+      el.modalOnboarding.classList.remove('open');
+      renderAll();
+    });
+
+    el.btnToggleOnboardImport?.addEventListener('click', () => {
+      if (el.onboardImportBox) el.onboardImportBox.style.display = el.onboardImportBox.style.display === 'none' ? 'block' : 'none';
+    });
+
+    el.btnOnboardImportCode?.addEventListener('click', async () => {
+      const val = el.onboardImportText ? el.onboardImportText.value : '';
+      const res = isServerAuth
+        ? await engine.claimTransferCode(val)
+        : engine.importSaveCode(val);
+      if (!res || !res.ok) showToast((res && res.msg) || 'Không thể nhập mã.', 3800);
+      else {
+        el.modalOnboarding.classList.remove('open');
+        showToast(res.msg || 'Đã khôi phục hành trình thành công!');
+        renderAll();
+      }
+    });
+
+    el.btnOnboardImportFile?.addEventListener('click', () => el.onboardFileInput?.click());
+    el.onboardFileInput?.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (file.size > 512 * 1024) { showToast('File vượt quá 512 KB.'); e.target.value = ''; return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = engine.importSaveCode(String(reader.result || ''));
+        if (!res.ok) showToast(res.msg, 3800);
+        else { el.modalOnboarding.classList.remove('open'); showToast('Đã khôi phục dữ liệu từ file Save niêm phong!'); renderAll(); }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    el.btnCloseOffline?.addEventListener('click', () => { el.modalOffline.classList.remove('open'); engine.clearOfflineSummary(); });
+    el.btnCancelReincarnate?.addEventListener('click', () => {
+      if (pendingReincIsNatural) { showToast('Thọ nguyên đã tận, cần chuyển thế để tiếp tục.'); return; }
+      el.modalReincarnate.classList.remove('open');
+    });
+    el.btnConfirmReincarnate?.addEventListener('click', async () => {
+      const res = await Promise.resolve(engine.reincarnate(pendingReincIsNatural));
+      if (!res || !res.ok) { showToast((res && res.msg) || 'Chưa đủ điều kiện luân hồi.', 3400); return; }
+      pendingReincIsNatural = false;
+      el.modalReincarnate.classList.remove('open');
+      renderAll();
+      showToast('Chuyển thế thành công!');
+    });
+
+    el.chatForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (chatLoading) return;
+      const val = el.chatInput.value.trim().slice(0, 500);
+      if (!val) return;
+      el.chatInput.value = '';
+      engine.sendUserChat(val);
+    });
+
+    function scrollChatBottom() {
+      requestAnimationFrame(() => { if (el.chatMessages) el.chatMessages.scrollTop = el.chatMessages.scrollHeight; });
+    }
+
+    function renderQuickPrompts() {
+      const prompts = AICompanion.getDynamicQuickPrompts(engine.getSnapshot());
+      const key = prompts.map((p) => p.id).join(',');
+      if (key === lastQuickPromptKey) return;
+      lastQuickPromptKey = key;
+      el.quickPromptsBar.innerHTML = '';
+      prompts.forEach((qp) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'quick-chip';
+        btn.textContent = qp.label;
+        btn.addEventListener('click', () => { if (!chatLoading) engine.sendUserChat(qp.text); });
+        el.quickPromptsBar.appendChild(btn);
+      });
+    }
+
+    function renderTick() {
+      const st = engine.state;
+      const realm = engine.getRealm();
+      const maxLife = engine.getMaxLifespan();
+      const qiRate = engine.getQiPerSec();
+      const qiRatio = st.qi.ratio(realm.requiredQi);
+      const daoBonus = engine.getDaoCoreBonus();
+      const breakChance = engine.getBreakthroughChance();
+      const sanct = engine.getSanctuary();
+
+      if (document.documentElement.dataset.tier !== realm.tierId) {
+        document.documentElement.dataset.tier = realm.tierId;
+        canvasScene.setTier(realm.tierId);
+      }
+      const desiredArt = Realms.getArtPath(st.gender, realm.tierId);
+      if (currentArtSrc !== desiredArt) {
+        currentArtSrc = desiredArt;
+        el.cultivatorArt.src = desiredArt;
+        canvasScene.setArtwork(desiredArt);
+      }
+      canvasScene.setWeather(sanct.weather);
+      canvasScene.setSimState({ stanceId: st.stance, exposure: st.exposure, daoCoreRatio: qiRatio > 1 ? Math.min(1, qiRatio - 1) : 0, realmStep: st.s, mood: st.spiritMood || 'calm' });
+
+      if (el.spiritStageTag && Data.SPIRIT_STAGES && Data.SPIRIT_STAGES[realm.tierId]) {
+        el.spiritStageTag.textContent = Data.SPIRIT_STAGES[realm.tierId].name;
+      }
+      if (el.spiritMoodTag && Data.MOOD_META) {
+        const mInfo = Data.MOOD_META[st.spiritMood || 'calm'] || Data.MOOD_META.calm;
+        el.spiritMoodTag.textContent = `${mInfo.icon} ${mInfo.label}`;
+      }
+      if (el.btnDivination) {
+        const today = new Date().toISOString().slice(0, 10);
+        const hasToday = st.dailyOmen && st.dailyOmen.date === today;
+        el.btnDivination.textContent = hasToday ? `☯ ${st.dailyOmen.name}` : '☯ Gieo Quẻ';
+        el.btnDivination.title = hasToday ? st.dailyOmen.desc : 'Gieo Quẻ Thiên Cơ (1 lần/ngày)';
+      }
+
+      el.hdrRealmName.textContent = realm.fullName;
+      el.hdrTierBadge.textContent = realm.tierName;
+      el.hdrLifeIcon.textContent = realm.isImmortalLifespan ? '☯' : '⏳';
+      el.hdrLifespan.textContent = realm.isImmortalLifespan
+        ? `${Math.floor(st.age).toLocaleString('vi-VN')} tuổi · Bất tử`
+        : `${Math.floor(st.age)} / ${maxLife.toLocaleString('vi-VN')} năm`;
+      el.hdrEssence.textContent = Math.floor(st.essence).toLocaleString('vi-VN');
+      el.worldAgeTag.textContent = `Năm ${Math.floor(st.age).toLocaleString('vi-VN')}`;
+
+      const exp = Math.round(st.exposure);
+      el.exposureChip.className = 'stage-chip' + (exp >= 70 ? ' danger' : exp >= 40 ? ' warn' : '');
+      el.exposureChipText.textContent = exp <= 20 ? `Tâm Như Chỉ Thủy · Lộ ${exp}%` : `Độ Bộc Lộ · ${exp}%`;
+      el.sanctuaryChipText.textContent = `${realm.tierName} · ${sanct.name}`;
+
+      if (st.focusSession) {
+        const remainSec = Math.max(0, Math.ceil(st.focusSession.durationSec - (st.focusSession.elapsedSec || 0)));
+        el.focusTimerChip.style.display = 'flex';
+        el.focusTimerText.textContent = `${String(Math.floor(remainSec / 60)).padStart(2, '0')}:${String(remainSec % 60).padStart(2, '0')}`;
+        if (el.modalFocus.classList.contains('open')) renderFocusModal();
+      } else {
+        el.focusTimerChip.style.display = 'none';
+      }
+
+      if (realm.isImmortalLifespan) {
+        const pct = Math.min(100, Math.round(st.epochProgress || 0));
+        el.epochAlertBar.style.display = 'flex';
+        el.epochLabelText.textContent = `Kỷ Nguyên Kiếp: ${pct}% (Vượt: ${Math.round(engine.getEpochChance() * 100)}%)`;
+        el.epochFill.style.width = `${pct}%`;
+        el.btnEpochNow.style.display = pct >= 80 ? 'inline-block' : 'none';
+      } else {
+        el.epochAlertBar.style.display = 'none';
+      }
+
+      document.querySelectorAll('.stance-btn').forEach((b) => b.classList.toggle('active', b.dataset.stance === st.stance));
+
+      el.qiCurText.textContent = st.qi.format();
+      el.qiReqText.textContent = realm.requiredQi.format();
+      el.qiNameText.textContent = realm.tier.qiName;
+      el.qiRateText.textContent = `+${qiRate.format()}/s`;
+
+      const fillPct = Math.min(100, qiRatio * 100);
+      const corePct = qiRatio > 1 ? Math.min(100, (qiRatio - 1) * 100) : 0;
+      el.qiBarFill.style.width = `${fillPct.toFixed(2)}%`;
+      el.qiBarCore.style.width = `${corePct.toFixed(2)}%`;
+
+      const chancePct = Math.round(breakChance * 100);
+      el.breakChanceMini.textContent = daoBonus > 0 ? `Đạo Cơ +${Math.round(daoBonus * 100)}% · Tỉ lệ: ${chancePct}%` : `Tỉ lệ phá cảnh: ${chancePct}%`;
+
+      if (!el.btnBreakthrough.disabled) {
+        const canBreak = qiRatio >= 1;
+        el.btnBreakthrough.classList.toggle('ready', canBreak);
+        el.btnBreakLabel.textContent = canBreak
+          ? (realm.isAscension ? `Độ Kiếp Phi Thăng ${realm.ascensionTarget} (${chancePct}%)` : realm.isMajorBreakthrough ? `Đột Phá Đại Cảnh Giới (${chancePct}%)` : `Đột Phá (${chancePct}%)`)
+          : `Đang Hấp Thu (${Math.floor(fillPct)}%)`;
+      }
+
+      el.spiritBubbleText.textContent = st.lastBubbleText;
+      if (isServerAuth) {
+        el.spiritModeBadge.textContent = 'Server AI';
+        el.chatAiStatus.textContent = 'Máy Chủ Xác Thực · Bảo Mật 100%';
+      } else {
+        const aiPub = engine.getPublicAIConfig();
+        const toneLabel = aiPub.tone === 'classic' ? 'Cẩu Đạo Nguyên Bản' : 'An Nhiên Dí Dỏm';
+        const aiActive = aiPub.provider === 'proxy' || (aiPub.provider !== 'local' && aiPub.hasApiKey);
+        el.spiritModeBadge.textContent = aiActive ? `AI · ${aiPub.provider.toUpperCase()}` : 'Bản địa';
+        el.chatAiStatus.textContent = aiActive ? `${toneLabel} · ${aiPub.provider.toUpperCase()}` : `${toneLabel} · Bản địa`;
+      }
+
+      const enc = engine.getPendingEncounter();
+      if (enc) {
+        el.stageEncounterAlert.style.display = 'flex';
+        el.stageEncounterTitle.textContent = `⚡ Kỳ Ngộ: ${enc.title}`;
+      } else {
+        el.stageEncounterAlert.style.display = 'none';
+      }
+      if (st.logs.length > 0) el.miniLogText.textContent = `Năm ${st.logs[0].year}: ${st.logs[0].text}`;
+      renderQuickPrompts();
+    }
+
+    function renderEncounter() {
+      const enc = engine.getPendingEncounter();
+      if (!enc) { el.encounterBox.innerHTML = ''; return; }
+      const choicesHtml = enc.choices.map((c, idx) => `
+        <button class="choice-btn tone-${escapeHtml(c.tone || 'balanced')}" data-enc-choice="${idx}">
+          <span>${escapeHtml(c.label)}</span>
+          <span class="tag ${c.tone === 'safe' ? 'accent' : c.tone === 'risky' ? 'danger' : 'gold'}">${escapeHtml(c.tag)}</span>
+        </button>`).join('');
+      el.encounterBox.innerHTML = `
+        <div class="card highlight">
+          <div class="card-title"><span class="serif" style="color:var(--gold)">⚡ ${escapeHtml(enc.title)}</span><span class="tag gold">Kỳ Ngộ</span></div>
+          <p class="card-desc" style="margin-bottom:10px">${escapeHtml(enc.desc)}</p>
+          <div class="item-list">${choicesHtml}</div>
+          <div style="margin-top:8px; text-align:right">
+            <button id="btnAskEncSpirit" class="btn-subtle" style="padding:5px 10px; font-size:11.5px">Hỏi Mặc Ngọc soi bẫy →</button>
+          </div>
+        </div>`;
+      el.encounterBox.querySelectorAll('[data-enc-choice]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const res = await Promise.resolve(engine.resolveEncounter(parseInt(btn.dataset.encChoice, 10)));
+          if (res) {
+            if (res.failed && audio) audio.playWarning();
+            showToast(res.failed ? 'Gặp thử thách! Xem Nhật Ký Thế Sự.' : 'Đã xử lý Kỳ Ngộ êm đẹp.');
+          }
+          renderAll();
+        });
+      });
+      document.getElementById('btnAskEncSpirit')?.addEventListener('click', () => {
+        openChatPanel();
+        engine.sendUserChat(`Mặc Ngọc, soi giúp ta Kỳ Ngộ "${enc.title}" nên chọn phương án nào?`);
+      });
+    }
+
+    function renderWorldLogs() {
+      const logs = engine.state.logs;
+      if (!logs.length) { el.worldLogList.innerHTML = `<div class="card-desc">Chưa có biến cố thế sự nào.</div>`; return; }
+      el.worldLogList.innerHTML = logs.slice(0, 35).map((l) => `
+        <div class="log-entry ${escapeHtml(l.type || 'world')}">
+          <div class="log-year">Năm ${l.year.toLocaleString('vi-VN')}</div>
+          <div>${escapeHtml(l.text)}</div>
+        </div>`).join('');
+    }
+
+    function renderMemories() {
+      const unlocked = engine.state.unlockedMemories || ['mem_1'];
+      el.memoryCountTag.textContent = `${unlocked.length} / ${Data.SPIRIT_MEMORIES.length}`;
+      el.memoryList.innerHTML = Data.SPIRIT_MEMORIES.map((m) => {
+        const isOpen = unlocked.includes(m.id);
+        return `
+          <div class="card ${isOpen ? 'highlight' : 'locked'}">
+            <div class="card-title">
+              <span class="serif" style="color:${isOpen ? 'var(--gold)' : 'var(--text-muted)'}">${escapeHtml(m.chapter)}</span>
+              <span class="tag ${isOpen ? 'accent' : ''}">${isOpen ? 'Đã mở' : `Cần ${escapeHtml(Realms.getRealmInfo(m.minS).fullName)}`}</span>
+            </div>
+            <div class="card-desc">${isOpen ? escapeHtml(m.content) : 'Đột phá cảnh giới cao hơn để đánh thức mảnh ký ức của Mặc Ngọc...'}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderDaoHistory() {
+      const st = engine.state;
+      const realm = engine.getRealm();
+      el.historyLifeTag.textContent = `Kiếp ${st.reincarnations + 1}`;
+      let html = '';
+
+      if (realm.tierId === 'chaos') {
+        html += `
+          <div class="card highlight" style="margin-bottom:6px">
+            <div class="card-title"><span class="serif" style="color:var(--gold)">🌌 Khai Sinh Tiểu Thế Giới</span><span class="tag accent">Hồng Mông</span></div>
+            <div class="card-desc" style="margin-bottom:8px">Cùng Mặc Ngọc đặt tên cho một phương thế giới sơ khai vừa nở rộ trong Tinh Hải:</div>
+            <div style="display:flex; gap:8px">
+              <input id="chaosWorldInput" class="field-input" maxlength="32" placeholder="Tên thế giới mới (VD: Thanh Lam Giới)..." />
+              <button id="btnNameChaosWorld" class="action-btn">Khai Sinh</button>
+            </div>
+          </div>`;
+      }
+
+      if (st.lifeChronicles && st.lifeChronicles.length > 0) {
+        html += `<div class="card" style="margin-bottom:6px"><div class="card-title" style="color:var(--gold); margin-bottom:6px">📜 Tàng Kinh Các · Thơ Kiếp Trước</div>` +
+          st.lifeChronicles.slice(0, 10).map((c) => `
+            <div class="log-entry ascension" style="margin-bottom:6px">
+              <div class="log-year">Kiếp ${c.life} · Đỉnh cao ${escapeHtml(c.peakRealm)} (${c.age} tuổi)</div>
+              <div style="white-space:pre-line; font-style:italic; margin-top:3px">${escapeHtml(c.poem)}</div>
+            </div>`).join('') + `</div>`;
+      }
+
+      if (!st.daoHistory.length) {
+        html += `<div class="card-desc">Đạo sử đang chờ ghi dấu mốc đầu tiên.</div>`;
+      } else {
+        html += st.daoHistory.slice(0, 30).map((h) => `
+          <div class="log-entry milestone">
+            <div class="log-year">Kiếp ${h.life} · Năm ${h.year.toLocaleString('vi-VN')} — ${escapeHtml(h.title)}</div>
+            <div>${escapeHtml(h.detail)}</div>
+          </div>`).join('');
+      }
+      el.daoHistoryList.innerHTML = html;
+
+      document.getElementById('btnNameChaosWorld')?.addEventListener('click', async () => {
+        const inp = document.getElementById('chaosWorldInput');
+        const res = await Promise.resolve(engine.nameChaosWorld(inp ? inp.value : ''));
+        if (!res || !res.ok) showToast((res && res.msg) || 'Tên thế giới không hợp lệ.');
+        else {
+          if (inp) inp.value = '';
+          if (audio) audio.playTempleBell(true);
+          showToast(`Đã khai sinh "${res.worldName}" giữa Hồng Mông Tinh Hải!`, 4000);
+          renderAll();
+        }
+      });
+    }
+
+    function renderChat() {
+      let html = engine.state.chatHistory.map((m) => `
+        <div class="msg-row ${m.role === 'user' ? 'user' : 'assistant'}">
+          <div class="msg-bubble">${escapeHtml(m.text)}</div>
+          <div class="msg-meta">${m.role === 'assistant' ? 'Mặc Ngọc' : escapeHtml(engine.state.name)} · Năm ${m.year}</div>
+        </div>`).join('');
+      if (chatLoading) html += `<div class="msg-row assistant"><div class="msg-bubble" style="color:var(--text-dim); font-style:italic">Mặc Ngọc đang bấm quẻ...</div></div>`;
+      el.chatMessages.innerHTML = html;
+      scrollChatBottom();
+    }
+
+    function renderSanctuaryPanel() {
+      const st = engine.state;
+      const realm = engine.getRealm();
+      const currency = realm.tier.currency;
+      el.sanctuaryCurrencyTag.textContent = `${Math.floor(st.essence).toLocaleString('vi-VN')} ${currency}`;
+
+      el.provisionsList.innerHTML = Data.PROVISIONS.map((p) => {
+        const cost = engine.getProvisionCost(p.id);
+        let statusTag = '';
+        if (p.id === 'break_pill' && st.hasBreakPill) statusTag = '<span class="tag accent">Sẵn sàng</span>';
+        if (p.id === 'substitute_puppet') statusTag = `<span class="tag gold">Đang giữ: ${st.puppets}</span>`;
+        if (p.id === 'lifespan_pill' && realm.isImmortalLifespan) statusTag = `<span class="tag accent">Định Kiếp: ${st.epochPills}/3</span>`;
+        const label = p.id === 'lifespan_pill' && realm.isImmortalLifespan ? 'Định Kiếp Đan' : p.name;
+        const canAfford = st.essence >= cost && !(p.id === 'break_pill' && st.hasBreakPill);
+        return `
+          <div class="card">
+            <div class="card-title">
+              <span>${escapeHtml(label)} ${statusTag}</span>
+              <button class="action-btn" data-prov="${escapeHtml(p.id)}" ${canAfford ? '' : 'disabled'}>${cost.toLocaleString('vi-VN')} ${escapeHtml(currency)}</button>
+            </div>
+            <div class="card-desc">${escapeHtml(p.desc)}</div>
+          </div>`;
+      }).join('');
+      el.provisionsList.querySelectorAll('[data-prov]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const res = await Promise.resolve(engine.useProvision(btn.dataset.prov));
+          if (!res || !res.ok) showToast((res && res.msg) || 'Không thể dùng vật phẩm.');
+          else { showToast('Đã chuẩn bị vật phẩm thành công.'); renderAll(); }
+        });
+      });
+
+      el.sanctuaryList.innerHTML = Data.SANCTUARIES.map((s) => {
+        const owned = st.ownedSanctuaries.includes(s.id);
+        const active = st.sanctuaryId === s.id;
+        const unlocked = st.s >= s.minS;
+        const btnHtml = active
+          ? `<button class="action-btn active" disabled>Đang ẩn cư</button>`
+          : owned ? `<button class="action-btn" data-sanc="${escapeHtml(s.id)}">Dời tới</button>`
+          : !unlocked ? `<button class="action-btn" disabled>Cần ${escapeHtml(Realms.getRealmInfo(s.minS).fullName)}</button>`
+          : `<button class="action-btn" data-sanc="${escapeHtml(s.id)}" ${st.essence >= s.cost ? '' : 'disabled'}>${s.cost.toLocaleString('vi-VN')} ${escapeHtml(currency)}</button>`;
+        return `
+          <div class="card ${active ? 'highlight' : ''}">
+            <div class="card-title"><span>${escapeHtml(s.name)}</span>${btnHtml}</div>
+            <div class="card-desc">${escapeHtml(s.desc)}
+              <div style="margin-top:5px; display:flex; gap:6px; flex-wrap:wrap">
+                <span class="tag accent">×${s.qiMult} Linh khí</span>
+                <span class="tag">Ẩn tức -${s.stealthPerYear}%/năm</span>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+      el.sanctuaryList.querySelectorAll('[data-sanc]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const res = await Promise.resolve(engine.selectSanctuary(btn.dataset.sanc));
+          if (!res || !res.ok) showToast((res && res.msg) || 'Không thể dời động phủ.');
+          else { if (audio) audio.setSanctuary(btn.dataset.sanc); showToast('Đã an tọa tại linh địa mới.'); renderAll(); }
+        });
+      });
+
+      el.mindArtList.innerHTML = Data.MIND_ARTS.map((m) => {
+        const owned = st.ownedMindArts.includes(m.id);
+        const active = st.mindArtId === m.id;
+        const unlocked = st.s >= m.minS;
+        const btnHtml = active
+          ? `<button class="action-btn active" disabled>Đang vận hành</button>`
+          : owned ? `<button class="action-btn" data-mind="${escapeHtml(m.id)}">Tu luyện</button>`
+          : !unlocked ? `<button class="action-btn" disabled>Cần ${escapeHtml(Realms.getRealmInfo(m.minS).fullName)}</button>`
+          : `<button class="action-btn" data-mind="${escapeHtml(m.id)}" ${st.essence >= m.cost ? '' : 'disabled'}>${m.cost.toLocaleString('vi-VN')} ${escapeHtml(currency)}</button>`;
+        return `
+          <div class="card ${active ? 'highlight' : ''}">
+            <div class="card-title"><span>${escapeHtml(m.name)}</span>${btnHtml}</div>
+            <div class="card-desc">${escapeHtml(m.desc)}
+              <div style="margin-top:5px; display:flex; gap:6px; flex-wrap:wrap">
+                <span class="tag accent">×${m.qiMult} Linh khí</span>
+                <span class="tag gold">+${Math.round(m.breakBonus * 100)}% Đột phá</span>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+      el.mindArtList.querySelectorAll('[data-mind]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const res = await Promise.resolve(engine.selectMindArt(btn.dataset.mind));
+          if (!res || !res.ok) showToast((res && res.msg) || 'Không thể lĩnh ngộ.');
+          else { showToast('Đã chuyển sang tâm pháp mới.'); renderAll(); }
+        });
+      });
+    }
+
+    function buildProfileHtml() {
+      const st = engine.state;
+      const highestInfo = Realms.getRealmInfo(st.highestS);
+      const earnedNow = Realms.getReincarnationFruits(st.s);
+      const fruitMultPct = Math.round((engine.getDaoFruitMult() - 1) * 100);
+
+      let aiSectionHtml = '';
+      let syncSectionHtml = '';
+
+      if (isServerAuth) {
+        const tone = st.tone === 'classic' ? 'classic' : 'friendly';
+        aiSectionHtml = `
+          <div class="card">
+            <div class="section-heading" style="margin-bottom:6px">
+              <span>Khí Linh AI (Server Proxy)</span>
+              <span class="tag accent">Ẩn Key 100%</span>
+            </div>
+            <div class="card-desc" style="margin-bottom:8px">
+              Khí Linh AI chạy trực tiếp qua máy chủ Netlify (<code>/api/spirit-chat</code>). API Key được bảo vệ hoàn toàn trên server, không truyền xuống trình duyệt.
+            </div>
+            <label class="field-label">Phong Cách Mặc Ngọc</label>
+            <div style="display:flex; gap:8px">
+              <button class="action-btn js-tone-btn ${tone === 'friendly' ? 'active' : ''}" data-tone="friendly" style="flex:1">An Nhiên Dí Dỏm</button>
+              <button class="action-btn js-tone-btn ${tone === 'classic' ? 'active' : ''}" data-tone="classic" style="flex:1">Cẩu Đạo Nguyên Bản</button>
+            </div>
+          </div>`;
+        syncSectionHtml = `
+          <div class="card">
+            <div class="section-heading" style="margin-bottom:6px">
+              <span>Đồng Bộ Máy Chủ (Chống Hack 100%)</span>
+              <span class="tag accent">PostgreSQL RLS</span>
+            </div>
+            <div class="card-desc" style="margin-bottom:8px">
+              Mọi chỉ số được tính và lưu trên máy chủ (HttpOnly Cookie). Tạo <strong>Mã Chuyển Thiết Bị 1 lần</strong> (hiệu lực 10 phút) để chuyển tài khoản giữa Điện thoại &amp; PC mà không bao giờ lộ file Save.
+            </div>
+            <button class="action-btn js-create-transfer" style="width:100%; margin-bottom:8px">Tạo Mã Chuyển Thiết Bị (10 phút)</button>
+            <input class="field-input js-transfer-input mono" maxlength="24" placeholder="Nhập mã TSTD-XXXX-XXXX-XXXX từ máy cũ..." />
+            <button class="action-btn js-claim-transfer" style="width:100%; margin-top:8px">Liên Kết Tài Khoản Từ Mã</button>
+            <div style="display:flex; gap:8px; margin-top:8px">
+              <button class="action-btn js-reinc-manual" style="flex:1">Luân Hồi (${earnedNow > 0 ? `+${earnedNow} Đạo Quả` : 'Cần Trúc Cơ'})</button>
+              <button class="action-btn danger js-reset-all" style="flex:1">Khởi Lại Từ Đầu</button>
+            </div>
+          </div>`;
+      } else {
+        const cfg = engine.getPublicAIConfig();
+        aiSectionHtml = `
+          <div class="card">
+            <div class="section-heading" style="margin-bottom:6px">
+              <span>Khí Linh AI (Mặc Ngọc)</span>
+              <span class="tag accent">Bảo mật Key</span>
+            </div>
+            <div class="card-desc" style="margin-bottom:8px">
+              Mặc định chạy <strong>Chế độ Bản địa</strong>. API Key được niêm phong mã hóa, không hiển thị ngược trong DOM và truyền qua header an toàn.
+            </div>
+            <label class="field-label">Phong Cách Mặc Ngọc</label>
+            <select class="field-select js-ai-tone">
+              <option value="friendly" ${cfg.tone === 'friendly' ? 'selected' : ''}>An Nhiên Dí Dỏm (Mọi lứa tuổi)</option>
+              <option value="classic" ${cfg.tone === 'classic' ? 'selected' : ''}>Cẩu Đạo Nguyên Bản</option>
+            </select>
+            <label class="field-label">Nguồn Trí Tuệ</label>
+            <select class="field-select js-ai-provider">
+              <option value="local" ${cfg.provider === 'local' ? 'selected' : ''}>Bản địa (Offline, miễn phí)</option>
+              <option value="proxy" ${cfg.provider === 'proxy' ? 'selected' : ''}>Server Proxy (/api/spirit-chat)</option>
+              <option value="gemini" ${cfg.provider === 'gemini' ? 'selected' : ''}>Google Gemini API</option>
+              <option value="openai" ${cfg.provider === 'openai' ? 'selected' : ''}>OpenAI-Compatible API (HTTPS)</option>
+            </select>
+            <div class="js-key-wrap" style="display:${cfg.provider === 'gemini' || cfg.provider === 'openai' ? 'block' : 'none'}">
+              <label class="field-label">API Key ${cfg.hasApiKey ? '(Đã niêm phong ✓)' : '(Chưa nhập)'}</label>
+              <div style="display:flex; gap:6px">
+                <input class="field-input js-ai-key" type="password" value="" autocomplete="off" placeholder="${cfg.hasApiKey ? 'Đã lưu — nhập mới để đổi Key...' : 'Dán API Key...'}" />
+                ${cfg.hasApiKey ? '<button type="button" class="action-btn danger js-ai-clear-key">Xóa</button>' : ''}
+              </div>
+              <label class="field-label">Model</label>
+              <input class="field-input js-ai-model" type="text" value="${escapeHtml(cfg.model)}" maxlength="80" placeholder="gemini-2.5-flash" />
+            </div>
+            <div class="js-openai-url-wrap" style="display:${cfg.provider === 'openai' ? 'block' : 'none'}">
+              <label class="field-label">Base URL (HTTPS công khai)</label>
+              <input class="field-input js-ai-baseurl" type="text" value="${escapeHtml(cfg.baseUrl)}" placeholder="https://api.openai.com/v1" />
+            </div>
+            <label style="display:flex; align-items:center; gap:8px; margin-top:10px; font-size:12px; color:var(--text-dim); cursor:pointer">
+              <input type="checkbox" class="js-ai-auto" ${cfg.autoComment ? 'checked' : ''} />
+              Cho phép Mặc Ngọc tự bình luận khi có biến cố
+            </label>
+            <div style="display:flex; gap:8px; margin-top:10px">
+              <button class="action-btn js-ai-save" style="flex:2">Lưu Cấu Hình AI</button>
+              <button class="action-btn js-ai-test" style="flex:1">Thử Kết Nối</button>
+            </div>
+          </div>`;
+        syncSectionHtml = `
+          <div class="card">
+            <div class="section-heading" style="margin-bottom:6px">
+              <span>Đồng Bộ Niêm Phong (Chống Chỉnh Sửa)</span>
+              <span class="tag accent">HMAC-SHA256</span>
+            </div>
+            <div class="card-desc" style="margin-bottom:8px">
+              Dữ liệu được mã hóa &amp; ký niêm phong <strong>TSTD2</strong>. Mọi chỉnh sửa thủ công vào file Save hoặc bộ nhớ trình duyệt sẽ bị từ chối.
+            </div>
+            <div style="display:flex; gap:8px; margin-bottom:8px">
+              <button class="action-btn js-export-save" style="flex:1">Chép Mã Niêm Phong</button>
+              <button class="action-btn js-download-save" style="flex:1">Tải File (.tstd)</button>
+            </div>
+            <textarea class="field-textarea js-import-text" rows="2" placeholder="Dán mã Save niêm phong TSTD2:... vào đây"></textarea>
+            <div style="display:flex; gap:8px; margin-top:8px">
+              <button class="action-btn js-import-save" style="flex:1">Nhập Mã TSTD2</button>
+              <button class="action-btn js-upload-save" style="flex:1">Chọn File .tstd</button>
+              <input type="file" class="js-upload-input" accept=".tstd,.txt" style="display:none" />
+            </div>
+            <div style="display:flex; gap:8px; margin-top:8px">
+              <button class="action-btn js-reinc-manual" style="flex:1">Luân Hồi (${earnedNow > 0 ? `+${earnedNow} Đạo Quả` : 'Cần Trúc Cơ'})</button>
+              <button class="action-btn danger js-reset-all" style="flex:1">Khởi Lại Từ Đầu</button>
+            </div>
+          </div>`;
+      }
+
+      return `
+        <div class="card">
+          <div class="section-heading" style="margin-bottom:8px">
+            <span>Hồ Sơ Đạo Thân</span>
+            <span class="tag gold">Kiếp thứ ${st.reincarnations + 1}</span>
+          </div>
+          <div class="stat-grid-2" style="margin-bottom:10px">
+            <div class="mini-stat-box">
+              <div class="lbl">Đạo Quả Luân Hồi</div>
+              <div class="val mono">${st.daoFruits} (+${fruitMultPct}%)</div>
+            </div>
+            <div class="mini-stat-box">
+              <div class="lbl">Đỉnh Cao Từng Đạt</div>
+              <div class="val">${escapeHtml(highestInfo.shortName)}</div>
+            </div>
+          </div>
+          <label class="field-label">Đạo Hiệu</label>
+          <div style="display:flex; gap:8px">
+            <input class="field-input js-name-input" value="${escapeHtml(st.name)}" maxlength="24" />
+            <button class="action-btn js-name-save">Lưu</button>
+          </div>
+          <label class="field-label">Hình Thái Nhân Vật</label>
+          <div style="display:flex; gap:8px">
+            <button class="action-btn js-gender-btn ${st.gender === 'male' ? 'active' : ''}" data-g="male" style="flex:1">Nam Tu</button>
+            <button class="action-btn js-gender-btn ${st.gender === 'female' ? 'active' : ''}" data-g="female" style="flex:1">Nữ Tu</button>
+          </div>
+          <label class="field-label">Giao Diện &amp; Cỡ Chữ</label>
+          <div style="display:flex; gap:8px; margin-bottom:6px">
+            <button class="action-btn js-theme-btn ${st.uiPrefs.theme === 'dark' ? 'active' : ''}" data-theme="dark" style="flex:1">Mặc Tối</button>
+            <button class="action-btn js-theme-btn ${st.uiPrefs.theme === 'light' ? 'active' : ''}" data-theme="light" style="flex:1">Giấy Tuyên</button>
+            <button class="action-btn js-font-btn ${st.uiPrefs.fontScale === 'large' ? 'active' : ''}" style="flex:1">${st.uiPrefs.fontScale === 'large' ? 'Chữ Lớn ✓' : 'Chữ Lớn'}</button>
+          </div>
+          <label style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12px; color:var(--text-dim); cursor:pointer">
+            <input type="checkbox" class="js-autobreak-chk" ${st.autoBreakMinor ? 'checked' : ''} />
+            Tự động phá tiểu cảnh giới khi tỉ lệ ≥ 96%
+          </label>
+        </div>
+        ${aiSectionHtml}
+        ${syncSectionHtml}`;
+    }
+
+    function bindProfileHandlers(container) {
+      const nameInput = container.querySelector('.js-name-input');
+      container.querySelector('.js-name-save')?.addEventListener('click', async () => {
+        await Promise.resolve(engine.setName(nameInput.value));
+        showToast('Đã cập nhật Đạo Hiệu.');
+      });
+      container.querySelectorAll('.js-gender-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          await Promise.resolve(engine.setGender(btn.dataset.g));
+          showToast(btn.dataset.g === 'female' ? 'Đã chuyển sang Nữ Tu.' : 'Đã chuyển sang Nam Tu.');
+          renderAll();
+        });
+      });
+      container.querySelectorAll('.js-theme-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => { await Promise.resolve(engine.setUIPref({ theme: btn.dataset.theme })); renderAll(); });
+      });
+      container.querySelector('.js-font-btn')?.addEventListener('click', async () => {
+        await Promise.resolve(engine.setUIPref({ fontScale: engine.state.uiPrefs.fontScale === 'large' ? 'normal' : 'large' }));
+        renderAll();
+      });
+      container.querySelector('.js-autobreak-chk')?.addEventListener('change', async (e) => {
+        await Promise.resolve(engine.setAutoBreakMinor(e.target.checked));
+        showToast(e.target.checked ? 'Đã bật tự phá tiểu cảnh giới (≥96%).' : 'Đã tắt tự phá cảnh.');
+      });
+
+      if (isServerAuth) {
+        container.querySelectorAll('.js-tone-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            await engine.setTone(btn.dataset.tone);
+            showToast('Đã đổi phong cách Mặc Ngọc.');
+            renderAll();
+          });
+        });
+        container.querySelector('.js-create-transfer')?.addEventListener('click', async () => {
+          const res = await engine.createTransferCode();
+          if (!res.ok) { showToast(res.msg || 'Không tạo được mã.'); return; }
+          const inp = container.querySelector('.js-transfer-input');
+          if (inp) { inp.value = res.transferCode; inp.focus(); inp.select(); }
+          try { if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(res.transferCode); } catch (_) {}
+          showToast(`Mã chuyển thiết bị: ${res.transferCode} (hiệu lực ${res.expiresMinutes} phút)!`, 6000);
+        });
+        container.querySelector('.js-claim-transfer')?.addEventListener('click', async () => {
+          const inp = container.querySelector('.js-transfer-input');
+          const res = await engine.claimTransferCode(inp ? inp.value : '');
+          if (!res.ok) showToast(res.msg || 'Mã không hợp lệ.', 3800);
+          else { if (inp) inp.value = ''; showToast(res.msg || 'Đã liên kết tài khoản!'); renderAll(); }
+        });
+      } else {
+        const toneSel = container.querySelector('.js-ai-tone');
+        const provSel = container.querySelector('.js-ai-provider');
+        const keyWrap = container.querySelector('.js-key-wrap');
+        const keyInp = container.querySelector('.js-ai-key');
+        const modInp = container.querySelector('.js-ai-model');
+        const baseInp = container.querySelector('.js-ai-baseurl');
+        const urlWrap = container.querySelector('.js-openai-url-wrap');
+        const autoChk = container.querySelector('.js-ai-auto');
+
+        provSel?.addEventListener('change', () => {
+          const v = provSel.value;
+          if (keyWrap) keyWrap.style.display = v === 'gemini' || v === 'openai' ? 'block' : 'none';
+          if (urlWrap) urlWrap.style.display = v === 'openai' ? 'block' : 'none';
+          if (v === 'gemini' && (!modInp.value || modInp.value.startsWith('gpt'))) modInp.value = 'gemini-2.5-flash';
+          else if (v === 'openai' && modInp.value.startsWith('gemini')) modInp.value = 'gpt-4o-mini';
+        });
+        container.querySelector('.js-ai-clear-key')?.addEventListener('click', () => {
+          engine.updateAIConfig({ clearApiKey: true });
+          showToast('Đã xóa API Key khỏi thiết bị.');
+          renderAll();
+        });
+        container.querySelector('.js-ai-save')?.addEventListener('click', () => {
+          const res = engine.updateAIConfig({
+            tone: toneSel.value,
+            provider: provSel.value,
+            apiKey: keyInp ? keyInp.value.trim() : '',
+            model: modInp ? modInp.value.trim() : 'gemini-2.5-flash',
+            baseUrl: baseInp ? baseInp.value.trim() : 'https://api.openai.com/v1',
+            autoComment: autoChk.checked
+          });
+          if (!res.ok) { showToast(res.msg, 3600); return; }
+          if (keyInp) keyInp.value = '';
+          showToast('Đã niêm phong cấu hình Khí Linh AI!');
+          renderAll();
+        });
+        container.querySelector('.js-ai-test')?.addEventListener('click', async () => {
+          showToast('Đang kiểm tra kết nối...');
+          const res = await engine.testAIConnection();
+          showToast(res.msg, 3800);
+        });
+        container.querySelector('.js-export-save')?.addEventListener('click', async () => {
+          const code = engine.exportSaveCode();
+          const ta = container.querySelector('.js-import-text');
+          if (ta) { ta.value = code; ta.focus(); ta.select(); }
+          try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(code); showToast('Đã sao chép Mã Save niêm phong TSTD2!'); return; } } catch (_) {}
+          try { document.execCommand('copy'); showToast('Đã sao chép Mã Save niêm phong TSTD2!'); } catch (_) { showToast('Đã xuất mã vào ô bên dưới.'); }
+        });
+        container.querySelector('.js-download-save')?.addEventListener('click', () => {
+          const blob = new Blob([engine.exportSaveFile()], { type: 'text/plain;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'truong-sinh-tu-dao.tstd';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('Đã tải file Save niêm phong truong-sinh-tu-dao.tstd!');
+        });
+        container.querySelector('.js-import-save')?.addEventListener('click', () => {
+          const ta = container.querySelector('.js-import-text');
+          const res = engine.importSaveCode(ta ? ta.value : '');
+          if (!res.ok) showToast(res.msg, 3800);
+          else { if (ta) ta.value = ''; el.modalOnboarding.classList.remove('open'); showToast('Xác thực niêm phong thành công!'); renderAll(); }
+        });
+        const uploadInp = container.querySelector('.js-upload-input');
+        container.querySelector('.js-upload-save')?.addEventListener('click', () => uploadInp?.click());
+        uploadInp?.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          if (file.size > 512 * 1024) { showToast('File vượt quá 512 KB.'); e.target.value = ''; return; }
+          const reader = new FileReader();
+          reader.onload = () => {
+            const res = engine.importSaveCode(String(reader.result || ''));
+            if (!res.ok) showToast(res.msg, 3800);
+            else { el.modalOnboarding.classList.remove('open'); showToast('Xác thực niêm phong thành công từ file .tstd!'); renderAll(); }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+      }
+
+      container.querySelector('.js-reinc-manual')?.addEventListener('click', () => {
+        const earned = Realms.getReincarnationFruits(engine.state.s);
+        if (earned <= 0) { showToast('Cần đạt tối thiểu Trúc Cơ Sơ Kỳ mới ngưng tụ được Đạo Quả!', 3400); return; }
+        pendingReincIsNatural = false;
+        el.reincDesc.textContent = `Chuyển thế ngay sẽ ngưng tụ +${earned} Đạo Quả vĩnh viễn và bắt đầu kiếp mới từ Luyện Khí tầng 1.`;
+        el.modalReincarnate.classList.add('open');
+      });
+
+      container.querySelector('.js-reset-all')?.addEventListener('click', async () => {
+        if (confirm('Xóa toàn bộ hành trình hiện tại để bắt đầu lại từ đầu?')) {
+          await Promise.resolve(engine.resetAll());
+          el.modalOnboarding.classList.add('open');
+          renderAll();
+        }
+      });
+    }
+
+    function renderProfileMounts() {
+      el.mobileDaoFruitTag.textContent = `${engine.state.daoFruits} Đạo Quả`;
+      const activeEl = document.activeElement;
+      if (activeEl && (el.desktopProfileMount.contains(activeEl) || el.mobileProfileMount.contains(activeEl)) && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT')) {
+        return;
+      }
+      const html = buildProfileHtml();
+      el.desktopProfileMount.innerHTML = html;
+      el.mobileProfileMount.innerHTML = html;
+      bindProfileHandlers(el.desktopProfileMount);
+      bindProfileHandlers(el.mobileProfileMount);
+    }
+
+    function showOfflineModal(summary) {
+      const mins = Math.floor(summary.realSeconds / 60);
+      const hrs = Math.floor(mins / 60);
+      const timeLabel = hrs > 0 ? `${hrs} giờ ${mins % 60} phút` : `${mins} phút`;
+      const capNote = summary.wasCapped ? ' (đã áp trần an toàn 7 ngày)' : '';
+      el.offlineTimeSub.textContent = `Bế quan ngoại tuyến ${timeLabel}${capNote} (~${Math.floor(summary.years).toLocaleString('vi-VN')} năm tu tiên).`;
+      el.offlineQiVal.textContent = `+${summary.qiGain.format()} ${engine.getRealm().tier.qiName}`;
+      el.offlineEssenceVal.textContent = `+${summary.essenceGain.toLocaleString('vi-VN')} ${engine.getRealm().tier.currency}`;
+      el.offlineSpiritMsg.textContent = AICompanion.generateLocalReply('', Object.assign(engine.getSnapshot(), { offlineYears: summary.years }), 'offline', engine.state.tone || 'friendly');
+      el.modalOffline.classList.add('open');
+    }
+
+    function renderAll() {
+      renderTick();
+      renderEncounter();
+      renderWorldLogs();
+      renderMemories();
+      renderDaoHistory();
+      renderChat();
+      renderSanctuaryPanel();
+      renderProfileMounts();
+    }
+
+    engine.on((evt, payload) => {
+      if (evt === 'tick') renderTick();
+      else if (evt === 'state') {
+        applyUIPrefs(engine.state.uiPrefs);
+        if (!engine.state.initialized) el.modalOnboarding.classList.add('open');
+        else el.modalOnboarding.classList.remove('open');
+        renderAll();
+      } else if (evt === 'ui_prefs') applyUIPrefs(payload);
+      else if (evt === 'log') renderWorldLogs();
+      else if (evt === 'encounter') {
+        renderEncounter();
+        if (window.innerWidth < 1024 && currentMobileTab !== 'world') el.navBadgeWorld.style.display = 'block';
+      } else if (evt === 'exposure_incident') { canvasScene.triggerDangerScan(); if (audio) audio.playWarning(); }
+      else if (evt === 'focus_complete') { if (audio) audio.playTempleBell(true); showToast('Hoàn thành Bế Quan Tập Trung!', 3600); }
+      else if (evt === 'chat') {
+        renderChat();
+        if (payload && payload.role === 'assistant') {
+          canvasScene.pulseSpiritOrb();
+          if (window.innerWidth < 1024 && currentMobileTab !== 'chat') el.navBadgeChat.style.display = 'block';
+        }
+      } else if (evt === 'chat_loading') { chatLoading = !!payload; el.btnChatSend.disabled = chatLoading; renderChat(); }
+      else if (evt === 'offline_return' && payload) showOfflineModal(payload);
+      else if (evt === 'lifespan_ended') {
+        pendingReincIsNatural = true;
+        const earned = Realms.getReincarnationFruits(engine.state.s);
+        el.reincDesc.textContent = earned > 0
+          ? `Thọ nguyên ${engine.getMaxLifespan()} năm đã hết. Mặc Ngọc sẽ giữ +${earned} Đạo Quả dẫn ngươi sang kiếp mới!`
+          : `Thọ nguyên ${engine.getMaxLifespan()} năm đã hết. Mặc Ngọc sẽ chuẩn bị Phá Cảnh Đan & 110 Linh Thạch cho kiếp mới!`;
+        el.modalReincarnate.classList.add('open');
+      } else if (evt === 'mood_change' && payload) {
+        canvasScene.setMood(payload);
+        if (audio) audio.setMood(payload);
+      } else if (evt === 'tamper_detected' && payload) {
+        if (audio) audio.playWarning();
+        showToast(payload.msg || 'Phát hiện can thiệp dữ liệu trái phép!', 4500);
+      } else if (evt === 'tab_locked') {
+        el.modalTabLock?.classList.add('open');
+      }
+    });
+
+    Promise.resolve(engine.start()).then(() => {
+      applyUIPrefs(engine.state.uiPrefs);
+      updateAudioIcons();
+      canvasScene.setTier(engine.getRealm().tierId);
+      canvasScene.setArtwork(Realms.getArtPath(engine.state.gender, engine.getRealm().tierId));
+      if (audio) audio.setSanctuary(engine.state.sanctuaryId);
+      if (!engine.state.initialized) el.modalOnboarding.classList.add('open');
+      else if (engine.offlineSummary) showOfflineModal(engine.offlineSummary);
+      renderAll();
+    });
+
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  });
+})(window);

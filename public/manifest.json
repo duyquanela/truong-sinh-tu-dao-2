@@ -1,0 +1,19 @@
+{
+  "name": "Trường Sinh Tu Đạo",
+  "short_name": "Trường Sinh",
+  "description": "Nhân vật tĩnh tọa hấp thu linh khí vô hạn cùng Khí Linh AI quân sư Cẩu Đạo.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0e11",
+  "theme_color": "#0b0e11",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "assets/art/male_mortal.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

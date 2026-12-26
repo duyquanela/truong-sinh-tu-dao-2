@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="vi" data-tier="mortal" data-theme="dark" data-font="normal">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0d10" />
+  <meta name="description" content="Trường Sinh Tu Đạo — Game tĩnh tọa hấp thu linh khí thủy mặc cùng Khí Linh AI Mặc Ngọc." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Trường Sinh Tu Đạo — Tĩnh Tọa An Nhiên &amp; Khí Linh AI</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Serif:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-header">
+      <div class="header-realm">
+        <span id="hdrRealmName" class="realm-title">Luyện Khí Tầng 1</span>
+        <span id="hdrTierBadge" class="tier-badge">Nhân Giới</span>
+      </div>
+      <div class="header-meta">
+        <div id="hdrLifePill" class="stat-pill" title="Tuổi hiện tại / Thọ nguyên (hoặc Kỷ Nguyên Kiếp ở Tiên Giới)">
+          <span id="hdrLifeIcon">⏳</span>
+          <strong id="hdrLifespan" class="mono">18 / 103 năm</strong>
+        </div>
+        <div class="stat-pill" title="Tài nguyên linh địa">
+          <span id="hdrCurrencyIcon">✦</span>
+          <strong id="hdrEssence" class="mono">45</strong>
+        </div>
+        <button id="btnAudioToggle" class="icon-btn" title="Bật / Tắt Âm Thanh Thiền Định" aria-label="Âm thanh">
+          <svg id="iconAudioOff" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <line x1="22" y1="9" x2="16" y2="15" />
+            <line x1="16" y1="9" x2="22" y2="15" />
+          </svg>
+          <svg id="iconAudioOn" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="display:none">
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+        </button>
+        <button id="btnFocusOpen" class="icon-btn" title="Bế Quan Tập Trung (Pomodoro 15 / 25 / 45 phút)" aria-label="Bế Quan Tập Trung">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="13" r="8" />
+            <path d="M12 9v4l2.5 1.5" />
+            <path d="M9 2h6" />
+          </svg>
+        </button>
+        <button id="btnGuideOpen" class="icon-btn" title="Cẩm Nang Nhập Môn" aria-label="Cẩm nang">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M9.5 9.5a2.5 2.5 0 1 1 3.7 2.2c-.8.4-1.2.9-1.2 1.8" />
+            <circle cx="12" cy="17" r="0.8" fill="currentColor" />
+          </svg>
+        </button>
+        <button id="btnSettingsQuick" class="icon-btn mobile-only-btn" title="Hồ Sơ, Giao Diện & Cài Đặt" aria-label="Cài đặt">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+        <button id="btnZenToggle" class="icon-btn" title="Chế độ Tĩnh Tọa toàn màn hình (Zen Mode)" aria-label="Tĩnh tọa toàn màn hình">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 3c-2.5 3-4 6-4 8.5a4 4 0 0 0 8 0C16 9 14.5 6 12 3z" />
+            <path d="M5 14c1.5 2.5 4 4 7 4s5.5-1.5 7-4" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section id="panelWorld" class="col-panel left-col">
+        <div class="subtab-bar">
+          <button class="wtab-btn active" data-wtab="logs">Thế Sự</button>
+          <button class="wtab-btn" data-wtab="memories">Ký Ức Mặc Ngọc</button>
+          <button class="wtab-btn" data-wtab="history">Đạo Sử</button>
+        </div>
+
+        <div class="panel-scroll">
+          <div id="encounterBox"></div>
+
+          <div id="worldSubLogs" class="world-subview active">
+            <h2 class="section-heading">
+              <span>Nhật Ký Thế Sự</span>
+              <span id="worldAgeTag" class="tag mono">Năm 18</span>
+            </h2>
+            <div id="worldLogList" class="item-list"></div>
+          </div>
+
+          <div id="worldSubMemories" class="world-subview">
+            <h2 class="section-heading">
+              <span>Ký Ức Mặc Ngọc</span>
+              <span id="memoryCountTag" class="tag accent mono">1 / 8</span>
+            </h2>
+            <div id="memoryList" class="item-list"></div>
+          </div>
+
+          <div id="worldSubHistory" class="world-subview">
+            <h2 class="section-heading">
+              <span>Đạo Sử Cá Nhân</span>
+              <span id="historyLifeTag" class="tag gold mono">Kiếp 1</span>
+            </h2>
+            <div id="daoHistoryList" class="item-list"></div>
+          </div>
+
+          <div id="mobileDaoSection" class="card" style="margin-top:6px">
+            <div class="section-heading" style="margin-bottom: 10px">
+              <span>Hồ Sơ, Giao Diện &amp; Cài Đặt</span>
+              <span id="mobileDaoFruitTag" class="tag gold">0 Đạo Quả</span>
+            </div>
+            <div id="mobileProfileMount"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="panelStage" class="col-panel stage-panel mobile-active">
+        <div id="stageViewport" class="stage-viewport">
+          <img id="cultivatorArt" class="cultivator-art" src="assets/art/male_mortal.jpg" alt="Tu sĩ tĩnh tọa hấp thu linh khí" />
+          <div class="stage-vignette"></div>
+          <canvas id="qiCanvas" class="qi-canvas"></canvas>
+
+          <div class="stage-top-bar">
+            <div id="exposureChip" class="stage-chip" title="Độ Bộc Lộ — dưới 20% kích hoạt Tâm Như Chỉ Thủy">
+              <span class="dot"></span>
+              <span id="exposureChipText">Tâm Như Chỉ Thủy · Lộ 6%</span>
+            </div>
+            <div class="stage-chip-right">
+              <div id="focusTimerChip" class="stage-chip focus-chip" style="display:none" title="Quản lý phiên Bế Quan Tập Trung">
+                <span>⏱</span>
+                <span id="focusTimerText" class="mono">25:00</span>
+              </div>
+              <div class="stage-chip">
+                <span id="sanctuaryChipText">Nhân Giới · Túp Lều Chân Núi</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="spiritBubble" class="spirit-bubble" title="Chạm để trò chuyện với Khí Linh AI Mặc Ngọc">
+            <div class="spirit-bubble-name">
+              <span>Mặc Ngọc · Khí Linh</span>
+              <span id="spiritModeBadge" style="opacity:0.78; font-size:10px">Bản địa</span>
+            </div>
+            <div id="spiritBubbleText" class="spirit-bubble-text">
+              Ngồi yên, thở đều. Trời đất rộng lớn, tâm tĩnh mới là đường xa.
+            </div>
+          </div>
+
+          <div class="stage-bottom-overlay">
+            <div id="stageEncounterAlert" class="encounter-alert-pill" style="display:none">
+              <span id="stageEncounterTitle">⚡ Có Kỳ Ngộ ngoài động phủ</span>
+              <span>Xem →</span>
+            </div>
+
+            <div id="epochAlertBar" class="epoch-bar" style="display:none">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:11.5px">
+                <span id="epochLabelText" style="color:var(--gold); font-weight:600">Kỷ Nguyên Kiếp: 0%</span>
+                <button id="btnEpochNow" class="mini-pill-btn" style="display:none">Ứng Kiếp Ngay</button>
+              </div>
+              <div class="epoch-track">
+                <div id="epochFill" class="epoch-fill"></div>
+              </div>
+            </div>
+
+            <div class="stance-bar" role="group" aria-label="Tư thế tu luyện">
+              <button class="stance-btn" data-stance="stealth" title="Linh khí ×0.85 · Giảm Độ Bộc Lộ ×2.2 · +5% đột phá">Quy Tức</button>
+              <button class="stance-btn active" data-stance="balanced" title="Hài hòa tốc độ linh khí và ẩn tức">Bình Tâm</button>
+              <button class="stance-btn" data-stance="surge" title="Linh khí ×1.6 · Tăng Độ Bộc Lộ +4%/năm">Tụ Linh</button>
+            </div>
+
+            <div>
+              <div class="qi-meta-row">
+                <span class="qi-values mono">
+                  <span id="qiCurText">0</span> / <span id="qiReqText">30</span>
+                  <span id="qiNameText" style="color:var(--text-dim); font-family:var(--font-sans); font-size:11.5px">Linh Khí</span>
+                </span>
+                <span id="qiRateText" class="qi-rate mono">+1,0/s</span>
+              </div>
+              <div class="qi-bar-track" style="margin-top:6px">
+                <div id="qiBarFill" class="qi-bar-fill"></div>
+                <div id="qiBarCore" class="qi-bar-core"></div>
+              </div>
+              <div id="daoCoreHint" style="font-size:11.5px; color:var(--text-dim); margin-top:4px; display:flex; justify-content:space-between; align-items:center; gap:8px">
+                <span id="breathHintText" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis">Chạm nhân vật để Điều Tức</span>
+                <span id="breakChanceMini" class="mono" style="color:var(--gold); white-space:nowrap; flex-shrink:0">Tỉ lệ phá cảnh: 94%</span>
+              </div>
+            </div>
+
+            <div class="stage-actions">
+              <button id="btnBreakthrough" class="btn-breakthrough">
+                <span id="btnBreakLabel">Đang Hấp Thu (0%)</span>
+              </button>
+              <button id="btnQuickAskSpirit" class="btn-subtle" title="Hỏi Mặc Ngọc">
+                Hỏi Mặc Ngọc
+              </button>
+            </div>
+
+            <div class="mini-log-strip">
+              <span id="miniLogText" class="text">Sương đêm phủ kín sơn cốc, linh khí lặng lẽ chảy về đan điền...</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="panelRight" class="col-panel right-col">
+        <div class="desktop-right-tabs">
+          <button class="dtab-btn active" data-rtab="chat">Khí Linh AI</button>
+          <button class="dtab-btn" data-rtab="sanctuary">Ẩn Cư &amp; Đan</button>
+          <button class="dtab-btn" data-rtab="dao">Đạo Lộ &amp; Cài Đặt</button>
+        </div>
+
+        <div id="subpaneChat" class="right-subpane active chat-panel">
+          <div class="chat-header">
+            <div style="display:flex; align-items:center; gap:9px">
+              <div class="spirit-avatar-dot"></div>
+              <div>
+                <div style="font-weight:600; font-size:13.5px; color:var(--gold); display:flex; align-items:center; gap:6px; flex-wrap:wrap">
+                  <span>Mặc Ngọc</span>
+                  <span id="spiritStageTag" class="tag accent" style="font-size:10px">Cổ Ngọc Mờ Sương</span>
+                  <span id="spiritMoodTag" class="tag" style="font-size:10px">🍃 Thanh Tĩnh</span>
+                </div>
+                <div id="chatAiStatus" style="font-size:11px; color:var(--text-dim)">An Nhiên Dí Dỏm · Chế độ Bản địa</div>
+              </div>
+            </div>
+            <div style="display:flex; gap:5px; flex-shrink:0">
+              <button id="btnDivination" class="btn-subtle" style="padding:5px 8px; font-size:11px" title="Gieo Quẻ Thiên Cơ (1 lần/ngày)">☯ Gieo Quẻ</button>
+              <button id="btnOpenAiConfig" class="btn-subtle" style="padding:5px 8px; font-size:11px">AI</button>
+            </div>
+          </div>
+
+          <div id="chatMessages" class="chat-messages"></div>
+          <div id="quickPromptsBar" class="quick-prompts"></div>
+
+          <form id="chatForm" class="chat-input-bar">
+            <input id="chatInput" class="chat-input" type="text" maxlength="500" placeholder="Trò chuyện cùng Mặc Ngọc..." autocomplete="off" />
+            <button id="btnChatSend" type="submit" class="action-btn">Gửi</button>
+          </form>
+        </div>
+
+        <div id="subpaneSanctuary" class="right-subpane">
+          <div class="panel-scroll">
+            <div>
+              <h2 class="section-heading">
+                <span>Đan Dược &amp; Bảo Mệnh</span>
+                <span id="sanctuaryCurrencyTag" class="tag gold mono">45 Linh Thạch</span>
+              </h2>
+              <div id="provisionsList" class="item-list"></div>
+            </div>
+            <div>
+              <h2 class="section-heading"><span>Nơi Ẩn Cư (Linh Địa)</span></h2>
+              <div id="sanctuaryList" class="item-list"></div>
+            </div>
+            <div>
+              <h2 class="section-heading"><span>Tâm Pháp Nhập Định</span></h2>
+              <div id="mindArtList" class="item-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="subpaneDao" class="right-subpane">
+          <div id="desktopProfileMount" class="panel-scroll"></div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-mtab="stage">
+        <svg viewBox="0 0 24 24"><path d="M12 3c-2.5 3-4 6-4 8.5a4 4 0 0 0 8 0C16 9 14.5 6 12 3z"/><path d="M4 15c2 3 5 4.5 8 4.5s6-1.5 8-4.5"/></svg>
+        <span>Đả Tọa</span>
+      </button>
+      <button class="nav-btn" data-mtab="chat">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4"/></svg>
+        <span>Khí Linh AI</span>
+        <span id="navBadgeChat" class="nav-badge" style="display:none"></span>
+      </button>
+      <button class="nav-btn" data-mtab="sanctuary">
+        <svg viewBox="0 0 24 24"><path d="M3 20l6-11 4 6 3-4 5 9H3z"/></svg>
+        <span>Ẩn Cư</span>
+      </button>
+      <button class="nav-btn" data-mtab="world">
+        <svg viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+        <span>Thế Sự</span>
+        <span id="navBadgeWorld" class="nav-badge" style="display:none"></span>
+      </button>
+    </nav>
+  </div>
+
+  <button id="btnZenExit" class="zen-exit-btn">✕ Thoát Tĩnh Tọa</button>
+
+  <div id="modalOnboarding" class="modal-backdrop">
+    <div class="modal-box">
+      <h1 class="modal-title">Trường Sinh Tu Đạo</h1>
+      <p class="modal-sub">Không cày cuốc, không vội vàng. Chọn đạo thân, giữ tâm an tĩnh cùng Khí Linh Mặc Ngọc đi qua vạn năm.</p>
+      <div class="gender-grid">
+        <div class="gender-card selected" data-gender="male">
+          <img src="assets/art/male_mortal.jpg" alt="Nam Tu" />
+          <div class="gender-card-label">Nam Tu</div>
+        </div>
+        <div class="gender-card" data-gender="female">
+          <img src="assets/art/female_mortal.jpg" alt="Nữ Tu" />
+          <div class="gender-card-label">Nữ Tu</div>
+        </div>
+      </div>
+      <label class="field-label" for="inputDaoName">Đạo Hiệu của bạn</label>
+      <input id="inputDaoName" class="field-input" type="text" maxlength="24" value="Thanh Phong" placeholder="Nhập đạo hiệu..." />
+      <button id="btnStartDao" class="btn-primary-full">Bước Vào Đạo Lộ</button>
+      <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border-soft); text-align:center">
+        <button id="btnToggleOnboardImport" type="button" style="font-size:12px; color:var(--accent); text-decoration:underline">
+          Đã có mã / file Save niêm phong TSTD2? Nhập tại đây
+        </button>
+        <div id="onboardImportBox" style="display:none; margin-top:10px; text-align:left">
+          <textarea id="onboardImportText" class="field-textarea" rows="2" placeholder="Dán mã Save niêm phong TSTD2:... vào đây"></textarea>
+          <div style="display:flex; gap:8px; margin-top:8px">
+            <button id="btnOnboardImportCode" type="button" class="action-btn" style="flex:1">Nhập Mã TSTD2</button>
+            <button id="btnOnboardImportFile" type="button" class="action-btn" style="flex:1">Chọn File .tstd</button>
+            <input id="onboardFileInput" type="file" accept=".tstd,.txt" style="display:none" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modalOffline" class="modal-backdrop">
+    <div class="modal-box">
+      <h2 class="modal-title">Tỉnh Giấc Sau Bế Quan</h2>
+      <p id="offlineTimeSub" class="modal-sub">Ngươi vừa bế quan một thời gian dài.</p>
+      <div class="stat-grid-2" style="margin-bottom:14px">
+        <div class="mini-stat-box">
+          <div class="lbl">Linh khí thực nhận</div>
+          <div id="offlineQiVal" class="val mono">+0</div>
+        </div>
+        <div class="mini-stat-box">
+          <div class="lbl">Tài nguyên tích tụ</div>
+          <div id="offlineEssenceVal" class="val mono">+0</div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:6px">
+        <div style="font-size:11.5px; color:var(--accent); font-weight:600; margin-bottom:4px">Mặc Ngọc nhắn nhủ:</div>
+        <div id="offlineSpiritMsg" style="font-size:13px; color:var(--text)"></div>
+      </div>
+      <button id="btnCloseOffline" class="btn-primary-full">Tiếp Tục Tĩnh Tọa</button>
+    </div>
+  </div>
+
+  <div id="modalReincarnate" class="modal-backdrop">
+    <div class="modal-box">
+      <h2 class="modal-title">Chuyển Thế Luân Hồi</h2>
+      <p id="reincDesc" class="modal-sub">
+        Phàm thai có hạn, nhưng Khí Linh Mặc Ngọc vẫn giữ trọn ký ức và ngưng tụ Đạo Quả dẫn ngươi bước sang kiếp luân hồi mới.
+      </p>
+      <div style="display:flex; gap:8px; margin-top:14px">
+        <button id="btnCancelReincarnate" class="btn-subtle" style="flex:1; padding:12px">Để Sau</button>
+        <button id="btnConfirmReincarnate" class="btn-primary-full" style="margin-top:0; flex:2">Chuyển Thế Luân Hồi</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modalFocus" class="modal-backdrop">
+    <div class="modal-box">
+      <h2 class="modal-title">Bế Quan Tập Trung</h2>
+      <p class="modal-sub">Đặt đồng hồ học tập hoặc làm việc cùng nhân vật (+15% linh khí và thưởng lớn khi hoàn thành).</p>
+      <div id="focusModalBody" class="item-list"></div>
+      <button id="btnCloseFocus" class="btn-subtle" style="width:100%; margin-top:12px; padding:10px">Đóng</button>
+    </div>
+  </div>
+
+  <div id="modalGuide" class="modal-backdrop">
+    <div class="modal-box">
+      <h2 class="modal-title">Cẩm Nang Đạo Lộ</h2>
+      <p class="modal-sub">Hướng dẫn nhanh các khái niệm cốt lõi cho người mới nhập môn.</p>
+      <div id="guideList" class="item-list"></div>
+      <button id="btnCloseGuide" class="btn-primary-full">Đã Hiểu · Tiếp Tục Tu Hành</button>
+    </div>
+  </div>
+
+  <div id="modalHeartTrial" class="modal-backdrop">
+    <div class="modal-box">
+      <h2 class="modal-title">Tâm Ma Vấn Đạo</h2>
+      <p id="heartTrialQuestion" class="modal-sub">Trước cửa đại cảnh giới, Mặc Ngọc muốn lắng nghe đạo tâm của ngươi.</p>
+      <div id="heartTrialQuickList" class="item-list" style="margin-bottom:10px"></div>
+      <label class="field-label" for="heartTrialInput">Hoặc tự viết lời đáp theo đạo tâm của bạn (tối đa 220 ký tự)</label>
+      <textarea id="heartTrialInput" class="field-textarea" rows="2" maxlength="220" placeholder="Ví dụ: Giữ tâm tĩnh lặng, không vội vàng..."></textarea>
+      <div style="display:flex; gap:8px; margin-top:12px">
+        <button id="btnHeartTrialSkip" class="btn-subtle" style="flex:1; padding:10px">Bỏ Qua (+0%)</button>
+        <button id="btnHeartTrialSubmit" class="btn-primary-full" style="margin-top:0; flex:2">Ứng Đáp &amp; Độ Kiếp</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modalTabLock" class="modal-backdrop">
+    <div class="modal-box">
+      <h2 class="modal-title">Phiên Đang Mở Ở Thẻ Khác</h2>
+      <p class="modal-sub">
+        Để bảo toàn dữ liệu niêm phong và chống xung đột lưu trữ, trò chơi chỉ hoạt động trên một thẻ trình duyệt tại một thời điểm.
+      </p>
+      <button id="btnReclaimTab" class="btn-primary-full">Tiếp Tục Tu Hành Tại Thẻ Này</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script defer src="js/bignum.js"></script>
+  <script defer src="js/security.js"></script>
+  <script defer src="js/realms.js"></script>
+  <script defer src="js/data.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/ai-companion.js"></script>
+  <script defer src="js/engine.js"></script>
+  <script defer src="js/canvas-scene.js"></script>
+  <script defer src="js/ui.js"></script>
+</body>
+</html>
