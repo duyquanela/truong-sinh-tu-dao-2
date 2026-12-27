@@ -97,7 +97,25 @@
       spiritStageTag: document.getElementById('spiritStageTag'),
       spiritMoodTag: document.getElementById('spiritMoodTag'),
       btnDivination: document.getElementById('btnDivination'),
+      btnLanternOpen: document.getElementById('btnLanternOpen'),
+      btnBreatheOpen: document.getElementById('btnBreatheOpen'),
+      btnSleepQuick: document.getElementById('btnSleepQuick'),
       btnOpenAiConfig: document.getElementById('btnOpenAiConfig'),
+      modalLantern: document.getElementById('modalLantern'),
+      lanternCatchBox: document.getElementById('lanternCatchBox'),
+      btnLanternBless: document.getElementById('btnLanternBless'),
+      btnLanternNext: document.getElementById('btnLanternNext'),
+      lanternInput: document.getElementById('lanternInput'),
+      btnLanternSend: document.getElementById('btnLanternSend'),
+      lanternMyStatus: document.getElementById('lanternMyStatus'),
+      btnCloseLantern: document.getElementById('btnCloseLantern'),
+      modalBreathe: document.getElementById('modalBreathe'),
+      breathOrb: document.getElementById('breathOrb'),
+      breathPhaseText: document.getElementById('breathPhaseText'),
+      breathCountText: document.getElementById('breathCountText'),
+      breathCycleHint: document.getElementById('breathCycleHint'),
+      btnStartBreathe: document.getElementById('btnStartBreathe'),
+      btnCloseBreathe: document.getElementById('btnCloseBreathe'),
       chatMessages: document.getElementById('chatMessages'),
       quickPromptsBar: document.getElementById('quickPromptsBar'),
       chatForm: document.getElementById('chatForm'),
@@ -308,6 +326,154 @@
       renderAll();
     });
 
+    // --- Khí Linh AI v3: Đèn Trời Truyền Âm (Supabase) ---
+    let currentCaughtLantern = null;
+    async function loadSkyLantern() {
+      if (!engine.catchSkyLantern) return;
+      el.lanternCatchBox.innerHTML = `<div class="card-desc">Đang vớt đèn trời từ biển mây...</div>`;
+      const res = await engine.catchSkyLantern();
+      if (!res || !res.ok || !res.lantern) {
+        el.lanternCatchBox.innerHTML = `<div class="card-desc">Biển mây đang lặng gió, thử vớt lại sau ít phút nhé.</div>`;
+        return;
+      }
+      currentCaughtLantern = res.lantern;
+      const l = res.lantern;
+      el.lanternCatchBox.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px">
+          <span class="tag gold">${escapeHtml(l.senderRealm || 'Đạo Hữu Ẩn Danh')}</span>
+          <span class="tag accent">✨ ${Number(l.blessingsCount || 0)} chúc phúc</span>
+        </div>
+        <div style="font-size:13.5px; line-height:1.55; color:var(--text); font-style:italic">“${escapeHtml(l.message)}”</div>`;
+      if (el.btnLanternBless) {
+        el.btnLanternBless.disabled = Boolean(l.alreadyBlessed);
+        el.btnLanternBless.textContent = l.alreadyBlessed ? '✓ Đã Gửi Chúc Phúc' : '✨ Gửi Chúc Phúc (-3% Lộ)';
+      }
+      if (el.btnLanternSend) {
+        el.btnLanternSend.disabled = Boolean(res.sentToday);
+        el.btnLanternSend.textContent = res.sentToday ? '✓ Hôm Nay Đã Thả Đèn Trời' : 'Thả Đèn Lên Biển Mây';
+      }
+      if (el.lanternMyStatus) {
+        el.lanternMyStatus.textContent = res.myLastLantern
+          ? `Đèn gần nhất của bạn đã nhận ${Number(res.myLastLantern.blessingsCount || 0)} lời chúc phúc từ các đạo hữu.`
+          : 'Mỗi ngày bạn có thể thả 1 chiếc Đèn Trời ẩn danh gửi lời chúc bình an.';
+      }
+    }
+
+    el.btnLanternOpen?.addEventListener('click', () => {
+      el.modalLantern?.classList.add('open');
+      loadSkyLantern();
+    });
+    el.btnCloseLantern?.addEventListener('click', () => el.modalLantern?.classList.remove('open'));
+    el.btnLanternNext?.addEventListener('click', () => loadSkyLantern());
+    el.btnLanternBless?.addEventListener('click', async () => {
+      if (!currentCaughtLantern || !engine.blessSkyLantern) return;
+      const res = await engine.blessSkyLantern(currentCaughtLantern.id);
+      if (!res || !res.ok) showToast((res && res.msg) || 'Không thể gửi chúc phúc.');
+      else {
+        if (audio) audio.playJadeChime();
+        canvasScene.pulseSpiritOrb();
+        showToast('✨ Đã gửi chúc phúc qua biển mây (-3% Độ Bộc Lộ)!', 3200);
+        currentCaughtLantern.alreadyBlessed = true;
+        currentCaughtLantern.blessingsCount = (currentCaughtLantern.blessingsCount || 0) + 1;
+        el.btnLanternBless.disabled = true;
+        el.btnLanternBless.textContent = '✓ Đã Gửi Chúc Phúc';
+        renderAll();
+      }
+    });
+    el.btnLanternSend?.addEventListener('click', async () => {
+      if (!engine.sendSkyLantern) return;
+      const msg = el.lanternInput ? el.lanternInput.value.trim() : '';
+      const res = await engine.sendSkyLantern(msg);
+      if (!res || !res.ok) showToast((res && res.msg) || 'Không thể thả Đèn Trời.', 3400);
+      else {
+        if (el.lanternInput) el.lanternInput.value = '';
+        if (audio) audio.playTempleBell(true);
+        canvasScene.pulseSpiritOrb();
+        showToast('🏮 Đèn Trời của bạn đã bay lên biển mây Supabase!', 3800);
+        loadSkyLantern();
+        renderAll();
+      }
+    });
+
+    // --- Khí Linh AI v3: Nhịp Thở Thiền 1 Phút (4s Hít · 4s Giữ · 6s Thở × 4 = 56s) ---
+    let breatheTimer = null;
+    function stopBreatheUI() {
+      if (breatheTimer) { clearInterval(breatheTimer); breatheTimer = null; }
+      if (el.breathOrb) el.breathOrb.className = 'breath-orb';
+      if (el.breathPhaseText) el.breathPhaseText.textContent = 'Sẵn Sàng';
+      if (el.breathCountText) el.breathCountText.textContent = '56s';
+      if (el.breathCycleHint) el.breathCycleHint.textContent = 'Chu kỳ 0 / 4 · Nhịp chuẩn 4-4-6';
+      if (el.btnStartBreathe) { el.btnStartBreathe.disabled = false; el.btnStartBreathe.textContent = 'Bắt Đầu Hít Thở'; }
+    }
+    el.btnBreatheOpen?.addEventListener('click', () => {
+      stopBreatheUI();
+      el.modalBreathe?.classList.add('open');
+    });
+    el.btnCloseBreathe?.addEventListener('click', () => {
+      stopBreatheUI();
+      el.modalBreathe?.classList.remove('open');
+    });
+    el.btnStartBreathe?.addEventListener('click', async () => {
+      if (!engine.startBreatheMeditation) return;
+      const startRes = await engine.startBreatheMeditation();
+      if (!startRes || !startRes.ok) {
+        showToast((startRes && startRes.msg) || 'Chưa thể bắt đầu phiên thở lúc này.', 3600);
+        return;
+      }
+      el.btnStartBreathe.disabled = true;
+      el.btnStartBreathe.textContent = 'Đang Điều Tức...';
+      const totalSec = 56;
+      const startedAt = Date.now();
+      let lastPhase = '';
+
+      const updateStep = async () => {
+        const elapsedSec = Math.floor((Date.now() - startedAt) / 1000);
+        const remain = Math.max(0, totalSec - elapsedSec);
+        if (elapsedSec >= totalSec) {
+          clearInterval(breatheTimer);
+          breatheTimer = null;
+          el.breathPhaseText.textContent = 'Hoàn Thành';
+          el.breathCountText.textContent = '✓';
+          el.breathOrb.className = 'breath-orb';
+          const doneRes = await engine.completeBreatheMeditation();
+          if (doneRes && doneRes.ok) {
+            if (audio) audio.playTempleBell(true);
+            canvasScene.pulseSpiritOrb();
+            showToast(doneRes.msg || '🫧 Hoàn thành 1 phút Nhịp Thở Thiền!', 4400);
+            el.modalBreathe?.classList.remove('open');
+            renderAll();
+          } else {
+            showToast((doneRes && doneRes.msg) || 'Hoàn tất phiên thở.');
+          }
+          stopBreatheUI();
+          return;
+        }
+        const cycleIdx = Math.min(4, Math.floor(elapsedSec / 14) + 1);
+        const inCycle = elapsedSec % 14;
+        let phase = 'inhale';
+        let label = 'Hít Vào';
+        let phaseLeft = 4 - inCycle;
+        if (inCycle >= 4 && inCycle < 8) { phase = 'hold'; label = 'Giữ Hơi'; phaseLeft = 8 - inCycle; }
+        else if (inCycle >= 8) { phase = 'exhale'; label = 'Thở Ra'; phaseLeft = 14 - inCycle; }
+
+        if (phase !== lastPhase) {
+          lastPhase = phase;
+          el.breathOrb.className = `breath-orb ${phase}`;
+          if (audio) audio.playJadeChime();
+        }
+        el.breathPhaseText.textContent = label;
+        el.breathCountText.textContent = `${phaseLeft}s`;
+        el.breathCycleHint.textContent = `Chu kỳ ${cycleIdx} / 4 · Còn ${remain} giây`;
+      };
+      updateStep();
+      breatheTimer = setInterval(updateStep, 250);
+    });
+
+    el.btnSleepQuick?.addEventListener('click', () => {
+      renderFocusModal();
+      el.modalFocus?.classList.add('open');
+    });
+
     function renderFocusModal() {
       const sess = engine.state.focusSession;
       if (sess) {
@@ -328,11 +494,23 @@
           showToast('Đã hủy phiên Bế Quan Tập Trung.');
         });
       } else {
-        el.focusModalBody.innerHTML = `
+        const sp = engine.state.sleepPact;
+        const sleepCardHtml = sp
+          ? `<div class="card highlight" style="margin-bottom:4px">
+               <div class="card-title"><span>🌙 An Giấc Dưỡng Thần</span><span class="tag gold">Đang Kích Hoạt</span></div>
+               <div class="card-desc" style="margin-bottom:8px">Chúc ngủ ngon! Hãy tắt màn hình nghỉ ngơi — sau đủ ≥ 6 tiếng (theo đồng hồ Supabase), sáng mai nhận <strong>+15% Linh Khí ngoại tuyến</strong> &amp; -15% Độ Bộc Lộ.</div>
+               <button id="btnCancelSleepPact" class="action-btn danger" style="width:100%">Hủy Hẹn Giấc Ngủ</button>
+             </div>`
+          : `<div class="card" style="margin-bottom:4px">
+               <div class="card-title"><span>🌙 An Giấc Dưỡng Thần</span><button id="btnStartSleepPact" class="action-btn">Đi Ngủ Sớm</button></div>
+               <div class="card-desc">Bấm trước khi đi ngủ — ngủ đủ ≥ 6 tiếng sáng hôm sau nhận thưởng <strong>+15% Linh Khí ngoại tuyến</strong> &amp; -15% Độ Bộc Lộ.</div>
+             </div>`;
+        const htmlWithSleep = sleepCardHtml + `
           <div class="card" style="margin-bottom:4px">
             <label class="field-label" for="focusGoalInput" style="margin-top:0">Mục tiêu đời thực của phiên này (tùy chọn)</label>
             <input id="focusGoalInput" class="field-input" type="text" maxlength="60" placeholder="VD: Đọc xong chương 3, hoàn thành báo cáo..." />
-          </div>` + Data.FOCUS_PRESETS.map((p) => `
+          </div>`;
+        el.focusModalBody.innerHTML = htmlWithSleep + Data.FOCUS_PRESETS.map((p) => `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(p.label)}</span>
@@ -351,6 +529,17 @@
               showToast(goalVal ? `Bế quan vì mục tiêu "${goalVal}"!` : 'Bắt đầu Bế Quan Tập Trung!');
             }
           });
+        });
+        document.getElementById('btnStartSleepPact')?.addEventListener('click', async () => {
+          const res = await engine.startSleepPact();
+          if (!res || !res.ok) showToast((res && res.msg) || 'Không thể bật An Giấc Dưỡng Thần.');
+          else { if (audio) audio.playJadeChime(); showToast('🌙 Đã bật An Giấc Dưỡng Thần — chúc đạo hữu ngủ ngon!', 4200); renderFocusModal(); renderAll(); }
+        });
+        document.getElementById('btnCancelSleepPact')?.addEventListener('click', async () => {
+          await engine.cancelSleepPact();
+          showToast('Đã hủy hẹn An Giấc Dưỡng Thần.');
+          renderFocusModal();
+          renderAll();
         });
       }
     }
@@ -585,6 +774,10 @@
         const mInfo = Data.MOOD_META[st.spiritMood || 'calm'] || Data.MOOD_META.calm;
         el.spiritMoodTag.textContent = `${mInfo.icon} ${mInfo.label}`;
       }
+      if (el.btnSleepQuick) {
+        el.btnSleepQuick.classList.toggle('active', Boolean(st.sleepPact));
+        el.btnSleepQuick.textContent = st.sleepPact ? '🌙 Đang Dưỡng Thần' : '🌙 Dưỡng Thần';
+      }
       if (el.btnDivination) {
         const today = new Date().toISOString().slice(0, 10);
         const hasToday = st.dailyOmen && st.dailyOmen.date === today;
@@ -736,6 +929,41 @@
       el.historyLifeTag.textContent = `Kiếp ${st.reincarnations + 1}`;
       let html = '';
 
+      if (engine.getPersonalityTraits) {
+        const traits = engine.getPersonalityTraits();
+        html += `
+          <div class="card" style="margin-bottom:6px">
+            <div class="card-title"><span class="serif" style="color:var(--accent)">🧠 Dấu Ấn Đạo Tâm (Mặc Ngọc Ghi Nhớ)</span></div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px">
+              ${traits.map((t) => `<span class="tag accent">${escapeHtml(t)}</span>`).join('')}
+            </div>
+          </div>`;
+      }
+
+      if (engine.getSignatureArtSlots) {
+        const maxSlots = engine.getSignatureArtSlots();
+        const arts = st.signatureArts || [];
+        const canCraft = maxSlots > arts.length;
+        html += `
+          <div class="card ${canCraft ? 'highlight' : ''}" style="margin-bottom:6px">
+            <div class="card-title">
+              <span class="serif" style="color:var(--gold)">🌿 Công Pháp Độc Bản</span>
+              <span class="tag gold mono">${arts.length} / ${maxSlots} (+${arts.length * 3}% Linh Khí)</span>
+            </div>
+            ${arts.map((a) => `
+              <div class="log-entry milestone" style="margin-top:6px">
+                <div class="log-year">${escapeHtml(a.name)} · ${escapeHtml(a.realmName)}</div>
+                <div style="white-space:pre-line; font-style:italic">${escapeHtml(a.mantra)}</div>
+              </div>`).join('')}
+            ${canCraft ? `
+              <div class="card-desc" style="margin-top:8px; margin-bottom:6px">Nhập 1 ý niệm yêu thích để cùng Mặc Ngọc khai sáng bí kíp mang tên ${escapeHtml(st.name)} (+3% linh khí vĩnh viễn):</div>
+              <div style="display:flex; gap:8px">
+                <input id="sigArtInput" class="field-input" maxlength="40" placeholder="VD: mưa rơi rừng trúc, kiếm ý tĩnh lặng..." />
+                <button id="btnCreateSigArt" class="action-btn">Khai Sáng</button>
+              </div>` : `<div class="card-desc" style="margin-top:6px">${maxSlots === 0 ? 'Đạt Luyện Khí Tầng 5 để mở khóa Công Pháp Độc Bản đầu tiên.' : 'Đột phá cảnh giới cao hơn để mở thêm ô Công Pháp Độc Bản (tối đa 5).'}</div>`}
+          </div>`;
+      }
+
       if (realm.tierId === 'chaos') {
         html += `
           <div class="card highlight" style="margin-bottom:6px">
@@ -767,6 +995,19 @@
           </div>`).join('');
       }
       el.daoHistoryList.innerHTML = html;
+
+      document.getElementById('btnCreateSigArt')?.addEventListener('click', async () => {
+        const inp = document.getElementById('sigArtInput');
+        const res = await engine.createSignatureArt(inp ? inp.value : '');
+        if (!res || !res.ok) showToast((res && res.msg) || 'Chưa thể khai sáng công pháp.', 3500);
+        else {
+          if (inp) inp.value = '';
+          if (audio) audio.playTempleBell(true);
+          canvasScene.pulseSpiritOrb();
+          showToast(`🌿 Đã khai sáng "${res.art.name}" (+3% linh khí vĩnh viễn)!`, 4400);
+          renderAll();
+        }
+      });
 
       document.getElementById('btnNameChaosWorld')?.addEventListener('click', async () => {
         const inp = document.getElementById('chaosWorldInput');
@@ -1241,7 +1482,8 @@
       const hrs = Math.floor(mins / 60);
       const timeLabel = hrs > 0 ? `${hrs} giờ ${mins % 60} phút` : `${mins} phút`;
       const capNote = summary.wasCapped ? ' (đã áp trần an toàn 7 ngày)' : '';
-      el.offlineTimeSub.textContent = `Bế quan ngoại tuyến ${timeLabel}${capNote} (~${Math.floor(summary.years).toLocaleString('vi-VN')} năm tu tiên).`;
+      const sleepNote = summary.sleepPactCompleted ? ' 🌙 Đã thưởng +15% An Giấc Dưỡng Thần!' : '';
+      el.offlineTimeSub.textContent = `Bế quan ngoại tuyến ${timeLabel}${capNote} (~${Math.floor(summary.years).toLocaleString('vi-VN')} năm tu tiên).${sleepNote}`;
       el.offlineQiVal.textContent = `+${summary.qiGain.format()} ${engine.getRealm().tier.qiName}`;
       el.offlineEssenceVal.textContent = `+${summary.essenceGain.toLocaleString('vi-VN')} ${engine.getRealm().tier.currency}`;
       el.offlineSpiritMsg.textContent = AICompanion.generateLocalReply('', Object.assign(engine.getSnapshot(), { offlineYears: summary.years }), 'offline', engine.state.tone || 'friendly');

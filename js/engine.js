@@ -79,6 +79,16 @@
       daoHistory: [],
       lifeChronicles: [],
       createdWorlds: [],
+      signatureArts: [],
+      personality: {
+        safeChoices: 0, riskyChoices: 0, stealthUses: 0, surgeUses: 0,
+        nightVisits: 0, morningVisits: 0, breathExercises: 0, sleepRituals: 0, lanternsSent: 0
+      },
+      sleepPact: null,
+      breatheStartedAtMs: null,
+      lastBreatheCompletedMs: null,
+      lastLanternSentDate: null,
+      blessedLanternIds: [],
       logs: [],
       chatHistory: [],
       lastBubbleText: 'Ngồi yên, thở đều. Đang đồng bộ linh địa với máy chủ Supabase...',
@@ -126,6 +136,18 @@
     st.daoHistory = Array.isArray(raw.daoHistory) ? raw.daoHistory.slice() : [];
     st.lifeChronicles = Array.isArray(raw.lifeChronicles) ? raw.lifeChronicles.slice() : [];
     st.createdWorlds = Array.isArray(raw.createdWorlds) ? raw.createdWorlds.slice() : [];
+    st.signatureArts = Array.isArray(raw.signatureArts) ? raw.signatureArts.slice() : [];
+    st.personality = raw.personality && typeof raw.personality === 'object'
+      ? Object.assign({
+          safeChoices: 0, riskyChoices: 0, stealthUses: 0, surgeUses: 0,
+          nightVisits: 0, morningVisits: 0, breathExercises: 0, sleepRituals: 0, lanternsSent: 0
+        }, raw.personality)
+      : st.personality;
+    st.sleepPact = raw.sleepPact && raw.sleepPact.startedAtMs ? { startedAtMs: Number(raw.sleepPact.startedAtMs) } : null;
+    st.breatheStartedAtMs = raw.breatheStartedAtMs ? Number(raw.breatheStartedAtMs) : null;
+    st.lastBreatheCompletedMs = raw.lastBreatheCompletedMs ? Number(raw.lastBreatheCompletedMs) : null;
+    st.lastLanternSentDate = raw.lastLanternSentDate ? String(raw.lastLanternSentDate) : null;
+    st.blessedLanternIds = Array.isArray(raw.blessedLanternIds) ? raw.blessedLanternIds.slice() : [];
     st.logs = Array.isArray(raw.logs) ? raw.logs.slice() : [];
     st.chatHistory = Array.isArray(raw.chatHistory) ? raw.chatHistory.slice() : [];
     st.lastBubbleText = String(raw.lastBubbleText || st.lastBubbleText);
@@ -176,6 +198,13 @@
       daoHistory: Object.freeze(st.daoHistory.slice()),
       lifeChronicles: Object.freeze(st.lifeChronicles.slice()),
       createdWorlds: Object.freeze(st.createdWorlds.slice()),
+      signatureArts: Object.freeze(st.signatureArts.slice()),
+      personality: Object.freeze(Object.assign({}, st.personality)),
+      sleepPact: st.sleepPact ? Object.freeze(Object.assign({}, st.sleepPact)) : null,
+      breatheStartedAtMs: st.breatheStartedAtMs,
+      lastBreatheCompletedMs: st.lastBreatheCompletedMs,
+      lastLanternSentDate: st.lastLanternSentDate,
+      blessedLanternIds: Object.freeze(st.blessedLanternIds.slice()),
       logs: Object.freeze(st.logs.slice()),
       chatHistory: Object.freeze(st.chatHistory.slice()),
       lastBubbleText: st.lastBubbleText,
@@ -271,11 +300,13 @@
               wasCapped: Boolean(data.offlineSummary.wasCapped),
               years: data.offlineSummary.years,
               qiGain: BigNum.from(data.offlineSummary.qiGain || 0),
-              essenceGain: data.offlineSummary.essenceGain
+              essenceGain: data.offlineSummary.essenceGain,
+              sleepPactCompleted: Boolean(data.offlineSummary.sleepPactCompleted)
             };
             this.emit('offline_return', meta.offlineSummary);
           }
           if (data.focusCompleted) this.emit('focus_complete');
+          if (data.sleepPactCompleted) this.emit('sleep_pact_complete');
           if (data.lifespanEnded) this.emit('lifespan_ended');
           this.emit('state');
         }
@@ -297,13 +328,38 @@
       const f = Math.max(0, STATES.get(this).daoFruits || 0);
       return f === 0 ? 1.0 : 1 + Math.log2(1 + f * 0.85) * 0.48;
     }
+    getSignatureArtMult() {
+      const n = Math.min(5, (STATES.get(this).signatureArts || []).length);
+      return 1 + n * 0.03;
+    }
+    getSignatureArtSlots() {
+      const s = STATES.get(this).s;
+      return s < 4 ? 0 : Math.min(5, 1 + Math.floor((s - 4) / 9));
+    }
+    getPersonalityTraits() {
+      const st = STATES.get(this);
+      const p = st.personality || {};
+      const traits = [];
+      if ((p.safeChoices || 0) >= 2 && (p.safeChoices || 0) >= (p.riskyChoices || 0) * 1.5) traits.push('Thận Trọng Thâm Trầm');
+      else if ((p.riskyChoices || 0) >= 2 && (p.riskyChoices || 0) > (p.safeChoices || 0)) traits.push('Ưa Khám Phá Mạo Hiểm');
+      if ((p.stealthUses || 0) >= 2 && (p.stealthUses || 0) >= (p.surgeUses || 0)) traits.push('Ẩn Mình Giấu Thế');
+      else if ((p.surgeUses || 0) >= 2 && (p.surgeUses || 0) > (p.stealthUses || 0)) traits.push('Dũng Mãnh Tụ Linh');
+      if ((p.nightVisits || 0) >= 2 && (p.nightVisits || 0) >= (p.morningVisits || 0)) traits.push('Cú Đêm Tĩnh Tọa');
+      else if ((p.morningVisits || 0) >= 2 && (p.morningVisits || 0) > (p.nightVisits || 0)) traits.push('Triêu Dương Đón Nắng');
+      if ((p.breathExercises || 0) >= 1) traits.push('Chuyên Tâm Điều Tức');
+      if ((p.sleepRituals || 0) >= 1) traits.push('Dưỡng Thần Đúng Giờ');
+      if ((p.lanternsSent || 0) >= 1) traits.push('Tâm Thiện Gửi Đèn');
+      if ((st.focusCompletedCount || 0) >= 1) traits.push('Định Lực Bế Quan');
+      if (!traits.length) traits.push('Sơ Tâm Thanh Tĩnh');
+      return traits.slice(0, 4);
+    }
     getQiPerSec() {
       const st = STATES.get(this);
       const base = Realms.getNaturalBaseQiPerSec(st.s);
       const calmMult = st.exposure <= 20 ? 1.2 : st.exposure >= 75 ? 0.82 : 1.0;
       const focusMult = st.focusSession ? 1.15 : 1.0;
       const omenQiMult = st.dailyOmen ? (st.dailyOmen.qiMult || 1.0) : 1.0;
-      return base.mul(this.getSanctuary().qiMult * this.getMindArt().qiMult * this.getStance().qiMult * calmMult * focusMult * omenQiMult * this.getDaoFruitMult());
+      return base.mul(this.getSanctuary().qiMult * this.getMindArt().qiMult * this.getStance().qiMult * calmMult * focusMult * omenQiMult * this.getDaoFruitMult() * this.getSignatureArtMult());
     }
     getEssencePerYear() {
       const st = STATES.get(this);
@@ -407,6 +463,35 @@
       const res = await this._apiCall('name_world', { worldName });
       return res.ok ? Object.assign({ ok: true }, res.actionResult || {}) : { ok: false, msg: res.msg };
     }
+    async startBreatheMeditation() {
+      return this._apiCall('breathe_start', {});
+    }
+    async completeBreatheMeditation() {
+      const res = await this._apiCall('breathe_complete', {});
+      return res.ok ? Object.assign({ ok: true }, res.actionResult || {}) : { ok: false, msg: res.msg };
+    }
+    async startSleepPact() {
+      return this._apiCall('sleep_pact_start', {});
+    }
+    async cancelSleepPact() {
+      return this._apiCall('sleep_pact_cancel', {});
+    }
+    async createSignatureArt(theme) {
+      const res = await this._apiCall('create_signature_art', { theme });
+      return res.ok ? Object.assign({ ok: true }, res.actionResult || {}) : { ok: false, msg: res.msg };
+    }
+    async sendSkyLantern(message) {
+      const res = await this._apiCall('lantern_send', { message });
+      return res.ok ? Object.assign({ ok: true }, res.actionResult || {}) : { ok: false, msg: res.msg };
+    }
+    async catchSkyLantern() {
+      const res = await this._apiCall('lantern_catch', {});
+      return res.ok ? Object.assign({ ok: true }, res.actionResult || {}) : { ok: false, msg: res.msg };
+    }
+    async blessSkyLantern(lanternId) {
+      const res = await this._apiCall('lantern_bless', { lanternId });
+      return res.ok ? Object.assign({ ok: true }, res.actionResult || {}) : { ok: false, msg: res.msg };
+    }
     async selectSanctuary(id) { return this._apiCall('sanctuary', { id }); }
     async selectMindArt(id) { return this._apiCall('mind_art', { id }); }
     async useProvision(id) { return this._apiCall('provision', { id }); }
@@ -456,7 +541,7 @@
           credentials: 'omit',
           referrerPolicy: 'no-referrer',
           headers: this._buildHeaders(),
-          body: JSON.stringify({ userText: clean, tone: STATES.get(this).tone })
+          body: JSON.stringify({ userText: clean, tone: STATES.get(this).tone, localHour: new Date().getHours() })
         });
         const data = await resp.json().catch(() => null);
         if (data && data.ok && data.state) {
@@ -497,7 +582,7 @@
         });
       }
 
-      await this._apiCall('sync', {});
+      await this._apiCall('sync', { localHour: new Date().getHours() });
 
       meta.lastPerfMs = Security ? Security.perfNow() : performance.now();
       const setInt = Security ? Security.setInterval : setInterval;
@@ -527,7 +612,7 @@
       const meta = META.get(this);
       if (meta.tabLock) meta.tabLock.reclaim();
       meta.tabLockedOut = false;
-      await this._apiCall('sync', {});
+      await this._apiCall('sync', { localHour: new Date().getHours() });
     }
   }
 
