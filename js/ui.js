@@ -650,8 +650,8 @@
 
       el.spiritBubbleText.textContent = st.lastBubbleText;
       if (isServerAuth) {
-        el.spiritModeBadge.textContent = 'Server AI';
-        el.chatAiStatus.textContent = 'Máy Chủ Xác Thực · Bảo Mật 100%';
+        el.spiritModeBadge.textContent = 'Supabase AI';
+        el.chatAiStatus.textContent = 'Máy Chủ Supabase · Bảo Mật 100%';
       } else {
         const aiPub = engine.getPublicAIConfig();
         const toneLabel = aiPub.tone === 'classic' ? 'Cẩu Đạo Nguyên Bản' : 'An Nhiên Dí Dỏm';
@@ -894,11 +894,11 @@
         aiSectionHtml = `
           <div class="card">
             <div class="section-heading" style="margin-bottom:6px">
-              <span>Khí Linh AI (Server Proxy)</span>
+              <span>Khí Linh AI (Supabase Cloud)</span>
               <span class="tag accent">Ẩn Key 100%</span>
             </div>
             <div class="card-desc" style="margin-bottom:8px">
-              Khí Linh AI chạy trực tiếp qua máy chủ Netlify (<code>/api/spirit-chat</code>). API Key được bảo vệ hoàn toàn trên server, không truyền xuống trình duyệt.
+              Khí Linh AI chạy trực tiếp qua máy chủ <strong>Supabase Edge Function</strong>. Mọi chỉ số &amp; API Key được bảo vệ hoàn toàn trên server, không truyền xuống trình duyệt.
             </div>
             <label class="field-label">Phong Cách Mặc Ngọc</label>
             <div style="display:flex; gap:8px">
@@ -909,11 +909,11 @@
         syncSectionHtml = `
           <div class="card">
             <div class="section-heading" style="margin-bottom:6px">
-              <span>Đồng Bộ Máy Chủ (Chống Hack 100%)</span>
+              <span>Đồng Bộ Supabase (Chống Hack 100%)</span>
               <span class="tag accent">PostgreSQL RLS</span>
             </div>
             <div class="card-desc" style="margin-bottom:8px">
-              Mọi chỉ số được tính và lưu trên máy chủ (HttpOnly Cookie). Tạo <strong>Mã Chuyển Thiết Bị 1 lần</strong> (hiệu lực 10 phút) để chuyển tài khoản giữa Điện thoại &amp; PC mà không bao giờ lộ file Save.
+              Mọi chỉ số, đồng hồ &amp; xác suất đột phá đều tính trên máy chủ <strong>Supabase PostgreSQL</strong> (chặn tuyệt đối F12 / chỉnh giờ / sửa Save). Tạo <strong>Mã Chuyển Thiết Bị 1 lần</strong> (hiệu lực 10 phút) để đồng bộ giữa Điện thoại &amp; PC.
             </div>
             <button class="action-btn js-create-transfer" style="width:100%; margin-bottom:8px">Tạo Mã Chuyển Thiết Bị (10 phút)</button>
             <input class="field-input js-transfer-input mono" maxlength="24" placeholder="Nhập mã TSTD-XXXX-XXXX-XXXX từ máy cũ..." />
