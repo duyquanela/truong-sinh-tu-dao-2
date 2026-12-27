@@ -998,8 +998,16 @@
         <div class="card">
           <div class="section-heading" style="margin-bottom:8px">
             <span>Hồ Sơ Đạo Thân</span>
-            <span class="tag gold">Kiếp thứ ${st.reincarnations + 1}</span>
+            <span class="tag gold js-founder-badge" style="cursor:pointer; user-select:none">Kiếp thứ ${st.reincarnations + 1}${st.isFounder ? ' · 👑 Tiên Phong' : ''}</span>
           </div>
+          ${!st.isFounder ? `
+          <div class="js-founder-unlock-box" style="display:none; margin-bottom:10px; padding:8px; border-radius:10px; background:rgba(var(--gold-rgb),0.08); border:1px dashed rgba(var(--gold-rgb),0.4)">
+            <label class="field-label" style="margin-top:0">Ấn Ký Tiên Phong (Chỉ dành cho Người Chơi Đầu)</label>
+            <div style="display:flex; gap:6px">
+              <input class="field-input js-founder-input mono" type="password" maxlength="40" autocomplete="off" placeholder="Nhập mã bí mật..." />
+              <button type="button" class="action-btn js-founder-submit">Mở Khóa</button>
+            </div>
+          </div>` : ''}
           <div class="stat-grid-2" style="margin-bottom:10px">
             <div class="mini-stat-box">
               <div class="lbl">Đạo Quả Luân Hồi</div>
@@ -1026,10 +1034,11 @@
             <button class="action-btn js-theme-btn ${st.uiPrefs.theme === 'light' ? 'active' : ''}" data-theme="light" style="flex:1">Giấy Tuyên</button>
             <button class="action-btn js-font-btn ${st.uiPrefs.fontScale === 'large' ? 'active' : ''}" style="flex:1">${st.uiPrefs.fontScale === 'large' ? 'Chữ Lớn ✓' : 'Chữ Lớn'}</button>
           </div>
-          <label style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12px; color:var(--text-dim); cursor:pointer">
+          ${st.isFounder ? `
+          <label style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12px; color:var(--gold); cursor:pointer; font-weight:600">
             <input type="checkbox" class="js-autobreak-chk" ${st.autoBreakMinor ? 'checked' : ''} />
-            Tự động phá tiểu cảnh giới khi tỉ lệ ≥ 96%
-          </label>
+            ⚡ Ấn Ký Tiên Phong: Auto Đột Phá Toàn Phần (mọi cảnh giới)
+          </label>` : ''}
         </div>
         ${aiSectionHtml}
         ${syncSectionHtml}`;
@@ -1055,9 +1064,41 @@
         await Promise.resolve(engine.setUIPref({ fontScale: engine.state.uiPrefs.fontScale === 'large' ? 'normal' : 'large' }));
         renderAll();
       });
+      let founderTapCount = 0;
+      let founderTapTimer = null;
+      const founderBadge = container.querySelector('.js-founder-badge');
+      const founderBox = container.querySelector('.js-founder-unlock-box');
+      founderBadge?.addEventListener('click', () => {
+        if (!founderBox) return;
+        founderTapCount += 1;
+        if (founderTapTimer) clearTimeout(founderTapTimer);
+        founderTapTimer = setTimeout(() => { founderTapCount = 0; }, 2500);
+        if (founderTapCount >= 5) {
+          founderTapCount = 0;
+          founderBox.style.display = 'block';
+          founderBox.querySelector('.js-founder-input')?.focus();
+        }
+      });
+
+      container.querySelector('.js-founder-submit')?.addEventListener('click', async () => {
+        const inp = container.querySelector('.js-founder-input');
+        const res = await Promise.resolve(engine.unlockFounderPrivilege(inp ? inp.value : ''));
+        if (!res || !res.ok) showToast((res && res.msg) || 'Mã không hợp lệ.', 3200);
+        else {
+          if (audio) audio.playTempleBell(true);
+          showToast('👑 Đã kích hoạt Ấn Ký Tiên Phong — Auto Đột Phá Toàn Phần!', 4200);
+          renderAll();
+        }
+      });
+
       container.querySelector('.js-autobreak-chk')?.addEventListener('change', async (e) => {
-        await Promise.resolve(engine.setAutoBreakMinor(e.target.checked));
-        showToast(e.target.checked ? 'Đã bật tự phá tiểu cảnh giới (≥96%).' : 'Đã tắt tự phá cảnh.');
+        const res = await Promise.resolve(engine.setAutoBreakMinor(e.target.checked));
+        if (res && res.ok === false) {
+          e.target.checked = false;
+          showToast(res.msg || 'Chỉ dành cho Người Chơi Đầu.');
+          return;
+        }
+        showToast(e.target.checked ? '⚡ Đã bật Auto Đột Phá Toàn Phần (Tiên Phong).' : 'Đã tạm tắt Auto Đột Phá.');
       });
 
       if (isServerAuth) {

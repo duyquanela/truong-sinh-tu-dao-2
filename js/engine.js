@@ -78,6 +78,7 @@
       epochProgress: 0,
       epochPills: 0,
       epochsSurvived: 0,
+      isFounder: false,
       autoBreakMinor: false,
       reincarnations: 0,
       daoFruits: 0,
@@ -169,7 +170,8 @@
     st.epochProgress = clampNum(raw.epochProgress, 0, 100, 0);
     st.epochPills = clampInt(raw.epochPills, 0, 3, 0);
     st.epochsSurvived = clampInt(raw.epochsSurvived, 0, 1000000, 0);
-    st.autoBreakMinor = raw.autoBreakMinor === true;
+    st.isFounder = raw.isFounder === true;
+    st.autoBreakMinor = st.isFounder && raw.autoBreakMinor === true;
 
     st.reincarnations = clampInt(raw.reincarnations, 0, 10000, 0);
     const maxPlausibleFruits =
@@ -384,7 +386,8 @@
       epochProgress: st.epochProgress,
       epochPills: st.epochPills,
       epochsSurvived: st.epochsSurvived,
-      autoBreakMinor: st.autoBreakMinor,
+      isFounder: st.isFounder,
+      autoBreakMinor: st.isFounder && st.autoBreakMinor,
       reincarnations: st.reincarnations,
       daoFruits: st.daoFruits,
       breathCooldownUntil: st.breathCooldownUntil,
@@ -437,7 +440,8 @@
       epochProgress: st.epochProgress,
       epochPills: st.epochPills,
       epochsSurvived: st.epochsSurvived,
-      autoBreakMinor: st.autoBreakMinor,
+      isFounder: st.isFounder,
+      autoBreakMinor: st.isFounder && st.autoBreakMinor,
       reincarnations: st.reincarnations,
       daoFruits: st.daoFruits,
       breathCooldownUntil: st.breathCooldownUntil,
@@ -760,11 +764,33 @@
     }
 
     setAutoBreakMinor(enabled) {
-      if (META.get(this).tabLockedOut || !this._verifyIntegrity()) return;
-      STATES.get(this).autoBreakMinor = !!enabled;
+      if (META.get(this).tabLockedOut || !this._verifyIntegrity()) return { ok: false, msg: 'Phiên đang tạm khóa.' };
+      const st = STATES.get(this);
+      if (!st.isFounder) {
+        st.autoBreakMinor = false;
+        this._commitDigest();
+        return { ok: false, msg: 'Auto Đột Phá chỉ dành riêng cho Người Chơi Đầu (Ấn Ký Tiên Phong).' };
+      }
+      st.autoBreakMinor = !!enabled;
       this._commitDigest();
       this.save();
       this.emit('state');
+      return { ok: true };
+    }
+
+    unlockFounderPrivilege(code) {
+      if (META.get(this).tabLockedOut || !this._verifyIntegrity()) return { ok: false, msg: 'Phiên đang tạm khóa.' };
+      if (!Security.verifyFounderCode(code)) {
+        return { ok: false, msg: 'Mã Ấn Ký Tiên Phong không chính xác.' };
+      }
+      const st = STATES.get(this);
+      st.isFounder = true;
+      st.autoBreakMinor = true;
+      this._commitDigest();
+      this.addLog('Kích hoạt Ấn Ký Tiên Phong! Đã mở khóa đặc quyền Auto Đột Phá Toàn Phần.', 'ascension');
+      this.save();
+      this.emit('state');
+      return { ok: true };
     }
 
     setUIPref(partial) {
@@ -1257,6 +1283,8 @@
       next.daoHistory = st.daoHistory.slice(0, 45);
       next.lifeChronicles = nextChronicles;
       next.createdWorlds = st.createdWorlds.slice(0, 30);
+      next.isFounder = st.isFounder === true;
+      next.autoBreakMinor = st.isFounder && st.autoBreakMinor === true;
       next.uiPrefs = Object.assign({ theme: 'dark', fontScale: 'normal' }, st.uiPrefs);
       next.focusCompletedCount = st.focusCompletedCount || 0;
       next.createdAt = st.createdAt;
@@ -1371,9 +1399,11 @@
           }
         }
         if (
-          st.autoBreakMinor && !meta.breakthroughPending && !st.pendingEncounterId &&
-          !realm.isMajorBreakthrough && !realm.isAscension &&
-          st.qi.gte(realm.requiredQi) && this.getBreakthroughChance() >= 0.96
+          st.isFounder &&
+          st.autoBreakMinor &&
+          !meta.breakthroughPending &&
+          st.qi.gte(realm.requiredQi) &&
+          (this.getBreakthroughChance() >= 0.95 || st.qi.ratio(realm.requiredQi) >= 1.98)
         ) {
           this.attemptBreakthrough();
         }

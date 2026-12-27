@@ -238,9 +238,20 @@
     }
   }
 
+  const FOUNDER_SALT = 'TSTD::FOUNDER::SALT::v2::';
+  const FOUNDER_HASH = '82165b23fad01d2be9913f20c9a9ceffc28cb2ae52eefd927b560706b1a3d579';
+
+  function verifyFounderCode(input) {
+    const clean = sanitizeText(input, 64).toUpperCase();
+    if (!clean) return false;
+    const digest = bytesToHex(sha256Bytes(strToBytes(FOUNDER_SALT + clean)));
+    return constantTimeEqual(digest, FOUNDER_HASH);
+  }
+
   function computeMemoryDigest(serializedState) {
     const core = [
       serializedState.initialized ? 1 : 0,
+      serializedState.isFounder ? 1 : 0,
       serializedState.s,
       serializedState.highestS,
       serializedState.qi ? `${serializedState.qi.m}e${serializedState.qi.e}` : '0',
@@ -384,6 +395,7 @@
     validateHttpsEndpoint,
     validateModelName,
     validateSameOriginProxyPath,
+    verifyFounderCode,
     createTabLock
   });
 })(window);
