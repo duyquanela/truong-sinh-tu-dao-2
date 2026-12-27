@@ -60,6 +60,7 @@
       bonusLifespan: 0,
       exposure: 6,
       stance: 'balanced',
+      mindStateExp: 0,
       sanctuaryId: 'hut',
       ownedSanctuaries: ['hut'],
       mindArtId: 'quy_tuc',
@@ -117,6 +118,7 @@
     st.bonusLifespan = Number(raw.bonusLifespan) || 0;
     st.exposure = Number(raw.exposure) || 0;
     st.stance = raw.stance || 'balanced';
+    st.mindStateExp = Number(raw.mindStateExp) || 0;
     st.sanctuaryId = raw.sanctuaryId || 'hut';
     st.ownedSanctuaries = Array.isArray(raw.ownedSanctuaries) ? raw.ownedSanctuaries.slice() : ['hut'];
     st.mindArtId = raw.mindArtId || 'quy_tuc';
@@ -179,6 +181,7 @@
       bonusLifespan: st.bonusLifespan,
       exposure: st.exposure,
       stance: st.stance,
+      mindStateExp: st.mindStateExp,
       sanctuaryId: st.sanctuaryId,
       ownedSanctuaries: Object.freeze(st.ownedSanctuaries.slice()),
       mindArtId: st.mindArtId,
@@ -318,7 +321,32 @@
 
     getSanctuary() { return Data.SANCTUARIES.find((x) => x.id === STATES.get(this).sanctuaryId) || Data.SANCTUARIES[0]; }
     getMindArt() { return Data.MIND_ARTS.find((x) => x.id === STATES.get(this).mindArtId) || Data.MIND_ARTS[0]; }
-    getStance() { return Data.STANCES.find((x) => x.id === STATES.get(this).stance) || Data.STANCES[1]; }
+    getStance() {
+      const st = STATES.get(this);
+      const found = Data.STANCES.find((x) => x.id === st.stance && st.s >= (x.minS || 0)) || Data.STANCES[1];
+      if (found.requiresCalm && st.exposure > 20) {
+        return Object.assign({}, found, { qiMult: 1.05, essenceMult: 1.0, breakBonus: 0.02 });
+      }
+      return found;
+    }
+    getUnlockedStances() {
+      const s = STATES.get(this).s;
+      return Data.STANCES.filter((x) => s >= (x.minS || 0));
+    }
+    getNextLockedStance() {
+      const s = STATES.get(this).s;
+      return Data.STANCES.find((x) => s < (x.minS || 0)) || null;
+    }
+    getMindState() {
+      const exp = Math.max(0, Number(STATES.get(this).mindStateExp) || 0);
+      const list = Data.MIND_STATES || [];
+      let cur = list[0] || { level: 0, id: 'so_tam', name: 'Sơ Tâm', icon: '🌱', minExp: 0, qiBonus: 0, breakBonus: 0, desc: '' };
+      for (let i = 0; i < list.length; i++) {
+        if (exp >= list[i].minExp) cur = list[i];
+      }
+      const next = list[cur.level + 1] || null;
+      return Object.assign({}, cur, { exp: Math.floor(exp), nextMinExp: next ? next.minExp : null, nextName: next ? next.name : null });
+    }
     getRealm() { return Realms.getRealmInfo(STATES.get(this).s); }
     getMaxLifespan() {
       const r = this.getRealm();
@@ -359,12 +387,14 @@
       const calmMult = st.exposure <= 20 ? 1.2 : st.exposure >= 75 ? 0.82 : 1.0;
       const focusMult = st.focusSession ? 1.15 : 1.0;
       const omenQiMult = st.dailyOmen ? (st.dailyOmen.qiMult || 1.0) : 1.0;
-      return base.mul(this.getSanctuary().qiMult * this.getMindArt().qiMult * this.getStance().qiMult * calmMult * focusMult * omenQiMult * this.getDaoFruitMult() * this.getSignatureArtMult());
+      const mindMult = 1 + (this.getMindState().qiBonus || 0);
+      return base.mul(this.getSanctuary().qiMult * this.getMindArt().qiMult * this.getStance().qiMult * calmMult * focusMult * omenQiMult * this.getDaoFruitMult() * this.getSignatureArtMult() * mindMult);
     }
     getEssencePerYear() {
       const st = STATES.get(this);
       const omenEssMult = st.dailyOmen ? (st.dailyOmen.essenceMult || 1.0) : 1.0;
-      return Math.round(6.0 * this.getSanctuary().qiMult * Realms.getEconomyScale(st.s) * omenEssMult * 10) / 10;
+      const stanceEssMult = this.getStance().essenceMult || 1.0;
+      return Math.round(6.0 * this.getSanctuary().qiMult * Realms.getEconomyScale(st.s) * omenEssMult * stanceEssMult * 10) / 10;
     }
     getDaoCoreBonus() {
       const ratio = STATES.get(this).qi.ratio(this.getRealm().requiredQi);
@@ -372,7 +402,8 @@
     }
     getBreakthroughChance() {
       const st = STATES.get(this);
-      let chance = this.getRealm().baseBreakChance + this.getDaoCoreBonus() + this.getMindArt().breakBonus + this.getStance().breakBonus;
+      const mindBreak = this.getMindState().breakBonus || 0;
+      let chance = this.getRealm().baseBreakChance + this.getDaoCoreBonus() + this.getMindArt().breakBonus + this.getStance().breakBonus + mindBreak;
       if (st.exposure <= 20) chance += 0.1;
       else if (st.exposure >= 60) chance -= (st.exposure - 50) * 0.0045;
       if (st.hasBreakPill) chance += 0.18;
@@ -383,7 +414,7 @@
     }
     getEpochChance() {
       const st = STATES.get(this);
-      let chance = 0.68 + this.getDaoCoreBonus() * 0.8 + this.getMindArt().breakBonus + this.getStance().breakBonus;
+      let chance = 0.68 + this.getDaoCoreBonus() * 0.8 + this.getMindArt().breakBonus + this.getStance().breakBonus + (this.getMindState().breakBonus || 0);
       if (st.exposure <= 20) chance += 0.14;
       else if (st.exposure >= 60) chance -= 0.16;
       chance += (st.epochPills || 0) * 0.12 + Math.min(0.1, st.daoFruits * 0.02);
@@ -491,6 +522,9 @@
     async blessSkyLantern(lanternId) {
       const res = await this._apiCall('lantern_bless', { lanternId });
       return res.ok ? Object.assign({ ok: true }, res.actionResult || {}) : { ok: false, msg: res.msg };
+    }
+    async getLeaderboard() {
+      return this._apiCall('leaderboard', {});
     }
     async selectSanctuary(id) { return this._apiCall('sanctuary', { id }); }
     async selectMindArt(id) { return this._apiCall('mind_art', { id }); }

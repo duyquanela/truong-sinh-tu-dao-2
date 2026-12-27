@@ -12,38 +12,101 @@
 
   const TSTD = (global.TSTD = global.TSTD || {});
 
-  // 3 Tư Thế Tu Luyện (Cẩu Đạo / Tĩnh Tu Stances)
+  // 6 Tư Thế Hấp Thụ & Tu Tâm — mở khóa dần theo cảnh giới
   const STANCES = [
     {
       id: 'stealth',
       name: 'Quy Tức Ẩn Mình',
       shortName: 'Quy Tức',
+      minS: 0,
       qiMult: 0.85,
+      essenceMult: 1.0,
       stealthMult: 2.2,
       exposurePerYear: 0,
       breakBonus: 0.05,
-      desc: 'Thu liễm hơi thở sâu như thần quy ngủ đông. Linh khí chậm nhẹ nhưng xóa Độ Bộc Lộ cực nhanh và tăng +5% độ vững khi đột phá.'
+      mindRate: 1.4,
+      requiresCalm: false,
+      desc: 'Thu liễm hơi thở sâu như thần quy ngủ đông. Linh khí chậm nhẹ nhưng xóa Độ Bộc Lộ cực nhanh và tăng +5% độ vững khi tiến cảnh.'
     },
     {
       id: 'balanced',
       name: 'Bình Tâm Đả Tọa',
       shortName: 'Bình Tâm',
+      minS: 0,
       qiMult: 1.0,
+      essenceMult: 1.0,
       stealthMult: 1.0,
       exposurePerYear: 0,
       breakBonus: 0,
+      mindRate: 1.2,
+      requiresCalm: false,
       desc: 'Thuận theo tự nhiên, nhịp thở hài hòa cùng thiên địa. Cân bằng ổn định giữa hấp thu linh khí và giữ ẩn tức.'
     },
     {
       id: 'surge',
       name: 'Thôn Thiên Tụ Linh',
       shortName: 'Tụ Linh',
+      minS: 0,
       qiMult: 1.6,
+      essenceMult: 1.0,
       stealthMult: 0,
       exposurePerYear: 4.0,
       breakBonus: -0.04,
-      desc: 'Mở rộng kinh mạch hút linh khí mạnh mẽ (+60% tốc độ), nhưng khí tức tỏa sáng khiến Độ Bộc Lộ tăng +4%/năm. Hợp lúc cần tăng tốc có tính toán.'
+      mindRate: 0.2,
+      requiresCalm: false,
+      desc: 'Mở rộng kinh mạch hút linh khí mạnh mẽ (+60% tốc độ), nhưng khí tức tỏa sáng khiến Độ Bộc Lộ tăng +4%/năm.'
+    },
+    {
+      id: 'stillwater',
+      name: 'Tĩnh Thủy Tụ Nguyên',
+      shortName: '🌊 Tĩnh Thủy',
+      minS: 13,
+      qiMult: 0.92,
+      essenceMult: 1.45,
+      stealthMult: 1.3,
+      exposurePerYear: 0,
+      breakBonus: 0.03,
+      mindRate: 1.6,
+      requiresCalm: false,
+      desc: 'Mở từ Trúc Cơ: tâm lặng như mặt hồ thu nạp địa mạch, tăng ×1,45 tài nguyên linh địa, vẫn bồi đắp Tâm Cảnh và hạ Độ Bộc Lộ.'
+    },
+    {
+      id: 'mind_nourish',
+      name: 'Ngưng Thần Dưỡng Tâm',
+      shortName: '🪷 Dưỡng Tâm',
+      minS: 17,
+      qiMult: 0.8,
+      essenceMult: 1.0,
+      stealthMult: 1.5,
+      exposurePerYear: 0,
+      breakBonus: 0.12,
+      mindRate: 2.2,
+      requiresCalm: false,
+      desc: 'Mở từ Kết Đan: chuyên tu tâm nén vững Đạo Cơ (+12% tỉ lệ tiến cảnh, bồi đắp Tâm Cảnh cực nhanh và hạ Độ Bộc Lộ ×1,5).'
+    },
+    {
+      id: 'unity',
+      name: 'Thiên Nhân Hợp Nhất',
+      shortName: '🌌 Hợp Nhất',
+      minS: 29,
+      qiMult: 1.35,
+      essenceMult: 1.25,
+      stealthMult: 1.1,
+      exposurePerYear: 0,
+      breakBonus: 0.06,
+      mindRate: 2.0,
+      requiresCalm: true,
+      desc: 'Mở từ Linh Giới (Luyện Hư): ×1,35 Linh Khí, ×1,25 Tài nguyên, +6% tiến cảnh & tự hạ Độ Bộc Lộ khi giữ Tâm Như Chỉ Thủy (Lộ ≤ 20%).'
     }
+  ];
+
+  // 5 Bậc Tâm Cảnh (Tu Tâm song song Hấp Thụ Linh Khí)
+  const MIND_STATES = [
+    { level: 0, id: 'so_tam', name: 'Sơ Tâm', icon: '🌱', minExp: 0, qiBonus: 0, breakBonus: 0, desc: 'Mới bước vào đạo lộ, đang tập giữ nhịp thở đều đặn.' },
+    { level: 1, id: 'chi_thuy', name: 'Chỉ Thủy', icon: '🌊', minExp: 60, qiBonus: 0.05, breakBonus: 0.02, desc: 'Tâm lặng như nước trong (+5% Linh Khí, +2% Tiến cảnh).' },
+    { level: 2, id: 'minh_kinh', name: 'Minh Kính', icon: '🪞', minExp: 200, qiBonus: 0.1, breakBonus: 0.04, desc: 'Đạo tâm sáng như gương cổ (+10% Linh Khí, +4% Tiến cảnh).' },
+    { level: 3, id: 'vo_tran', name: 'Vô Trần', icon: '✨', minExp: 520, qiBonus: 0.15, breakBonus: 0.06, desc: 'Không nhiễm bụi trần (+15% Linh Khí, +6% Tiến cảnh).' },
+    { level: 4, id: 'thai_hu', name: 'Thái Hư', icon: '🌌', minExp: 1200, qiBonus: 0.2, breakBonus: 0.08, desc: 'Tâm hòa cùng hư không vĩnh hằng (+20% Linh Khí, +8% Tiến cảnh).' }
   ];
 
   // Chế độ Bế Quan Tập Trung (Pomodoro Tu Tiên cho học sinh, sinh viên, dân văn phòng)
@@ -1007,6 +1070,7 @@
   const freeze = TSTD.Security ? TSTD.Security.deepFreeze : Object.freeze;
   TSTD.Data = freeze({
     STANCES,
+    MIND_STATES,
     FOCUS_PRESETS,
     SANCTUARIES,
     MIND_ARTS,

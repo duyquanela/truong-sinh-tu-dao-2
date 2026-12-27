@@ -51,6 +51,12 @@
       worldSubLogs: document.getElementById('worldSubLogs'),
       worldSubMemories: document.getElementById('worldSubMemories'),
       worldSubHistory: document.getElementById('worldSubHistory'),
+      worldSubLeaderboard: document.getElementById('worldSubLeaderboard'),
+      leaderboardList: document.getElementById('leaderboardList'),
+      btnRefreshLeaderboard: document.getElementById('btnRefreshLeaderboard'),
+      stanceBar: document.getElementById('stanceBar'),
+      mindStateChip: document.getElementById('mindStateChip'),
+      mindStateChipText: document.getElementById('mindStateChipText'),
       encounterBox: document.getElementById('encounterBox'),
       worldAgeTag: document.getElementById('worldAgeTag'),
       worldLogList: document.getElementById('worldLogList'),
@@ -267,6 +273,8 @@
       el.worldSubLogs.classList.toggle('active', wtab === 'logs');
       el.worldSubMemories.classList.toggle('active', wtab === 'memories');
       el.worldSubHistory.classList.toggle('active', wtab === 'history');
+      el.worldSubLeaderboard?.classList.toggle('active', wtab === 'leaderboard');
+      if (wtab === 'leaderboard') renderLeaderboard();
     }
 
     function openChatPanel() {
@@ -286,13 +294,30 @@
     document.querySelectorAll('.dtab-btn').forEach((btn) => btn.addEventListener('click', () => setDesktopRightTab(btn.dataset.rtab)));
     document.querySelectorAll('.wtab-btn').forEach((btn) => btn.addEventListener('click', () => setWorldSubtab(btn.dataset.wtab)));
 
-    document.querySelectorAll('.stance-btn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        await Promise.resolve(engine.setStance(btn.dataset.stance));
-        const stObj = Data.STANCES.find((s) => s.id === btn.dataset.stance);
-        if (stObj) showToast(`Tư thế: ${stObj.name}`);
-      });
-    });
+    let lastUnlockedStanceKey = '';
+    function syncStanceBar() {
+      if (!el.stanceBar || !engine.getUnlockedStances) return;
+      const unlocked = engine.getUnlockedStances();
+      const key = unlocked.map((s) => s.id).join(',');
+      if (key !== lastUnlockedStanceKey) {
+        lastUnlockedStanceKey = key;
+        el.stanceBar.innerHTML = unlocked.map((s) =>
+          `<button class="stance-btn" data-stance="${escapeHtml(s.id)}" title="${escapeHtml(s.desc)}">${escapeHtml(s.shortName)}</button>`
+        ).join('');
+        el.stanceBar.querySelectorAll('.stance-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const res = await Promise.resolve(engine.setStance(btn.dataset.stance));
+            if (res && res.ok === false) { showToast(res.msg || 'Chưa mở khóa tư thế này.'); return; }
+            const stObj = Data.STANCES.find((s) => s.id === btn.dataset.stance);
+            if (stObj) showToast(`Tư thế: ${stObj.name}`);
+            renderTick();
+          });
+        });
+      }
+      el.stanceBar.querySelectorAll('.stance-btn').forEach((b) => b.classList.toggle('active', b.dataset.stance === engine.state.stance));
+    }
+
+    el.btnRefreshLeaderboard?.addEventListener('click', () => renderLeaderboard());
 
     el.btnAudioToggle?.addEventListener('click', () => {
       if (!audio) return;
@@ -798,6 +823,11 @@
       el.exposureChip.className = 'stage-chip' + (exp >= 70 ? ' danger' : exp >= 40 ? ' warn' : '');
       el.exposureChipText.textContent = exp <= 20 ? `Tâm Như Chỉ Thủy · Lộ ${exp}%` : `Độ Bộc Lộ · ${exp}%`;
       el.sanctuaryChipText.textContent = `${realm.tierName} · ${sanct.name}`;
+      if (el.mindStateChipText && engine.getMindState) {
+        const ms = engine.getMindState();
+        el.mindStateChipText.textContent = `${ms.icon} ${ms.name}`;
+        if (el.mindStateChip) el.mindStateChip.title = `Tâm Cảnh: ${ms.name} (+${Math.round(ms.qiBonus * 100)}% Linh Khí, +${Math.round(ms.breakBonus * 100)}% Tiến cảnh)`;
+      }
 
       if (st.focusSession) {
         const remainSec = Math.max(0, Math.ceil(st.focusSession.durationSec - (st.focusSession.elapsedSec || 0)));
@@ -818,7 +848,7 @@
         el.epochAlertBar.style.display = 'none';
       }
 
-      document.querySelectorAll('.stance-btn').forEach((b) => b.classList.toggle('active', b.dataset.stance === st.stance));
+      syncStanceBar();
 
       el.qiCurText.textContent = st.qi.format();
       el.qiReqText.textContent = realm.requiredQi.format();
@@ -928,6 +958,25 @@
       const realm = engine.getRealm();
       el.historyLifeTag.textContent = `Kiếp ${st.reincarnations + 1}`;
       let html = '';
+
+      if (engine.getMindState) {
+        const ms = engine.getMindState();
+        const pct = ms.nextMinExp ? Math.min(100, Math.round(((ms.exp - ms.minExp) / Math.max(1, ms.nextMinExp - ms.minExp)) * 100)) : 100;
+        const nextStance = engine.getNextLockedStance ? engine.getNextLockedStance() : null;
+        html += `
+          <div class="card highlight" style="margin-bottom:6px">
+            <div class="card-title">
+              <span class="serif" style="color:var(--gold)">${ms.icon} Tâm Cảnh · ${escapeHtml(ms.name)}</span>
+              <span class="tag accent">+${Math.round(ms.qiBonus * 100)}% Khí · +${Math.round(ms.breakBonus * 100)}% Tiến cảnh</span>
+            </div>
+            <div class="card-desc">${escapeHtml(ms.desc)}</div>
+            <div class="mind-progress-track"><div class="mind-progress-fill" style="width:${pct}%"></div></div>
+            <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-dim); margin-top:4px">
+              <span class="mono">${ms.nextMinExp ? `${ms.exp} / ${ms.nextMinExp} → ${escapeHtml(ms.nextName)}` : `${ms.exp} · Viên Mãn Thái Hư`}</span>
+              ${nextStance ? `<span>Mở ${escapeHtml(nextStance.shortName)} ở ${escapeHtml(Realms.getRealmInfo(nextStance.minS).majorName)}</span>` : '<span>Đã mở toàn bộ tư thế</span>'}
+            </div>
+          </div>`;
+      }
 
       if (engine.getPersonalityTraits) {
         const traits = engine.getPersonalityTraits();
@@ -1488,6 +1537,33 @@
       el.offlineEssenceVal.textContent = `+${summary.essenceGain.toLocaleString('vi-VN')} ${engine.getRealm().tier.currency}`;
       el.offlineSpiritMsg.textContent = AICompanion.generateLocalReply('', Object.assign(engine.getSnapshot(), { offlineYears: summary.years }), 'offline', engine.state.tone || 'friendly');
       el.modalOffline.classList.add('open');
+    }
+
+    async function renderLeaderboard() {
+      if (!el.leaderboardList || !engine.getLeaderboard) return;
+      el.leaderboardList.innerHTML = `<div class="card-desc">Đang thỉnh Vân Đỉnh Đạo Bảng từ biển mây Supabase...</div>`;
+      const res = await engine.getLeaderboard();
+      if (!res || !res.ok || !Array.isArray(res.leaderboard)) {
+        el.leaderboardList.innerHTML = `<div class="card-desc">Chưa tải được Đạo Bảng. Thử bấm Làm Mới nhé.</div>`;
+        return;
+      }
+      if (!res.leaderboard.length) {
+        el.leaderboardList.innerHTML = `<div class="card-desc">Biển mây đang tĩnh lặng, chưa có đạo hữu ghi danh.</div>`;
+        return;
+      }
+      el.leaderboardList.innerHTML = res.leaderboard.map((row) => `
+        <div class="lb-row ${row.isMe ? 'is-me' : ''}">
+          <div style="display:flex; align-items:center; gap:9px; min-width:0">
+            <span class="lb-rank ${row.rank === 1 ? 'top1' : ''} mono">${row.rank}</span>
+            <div style="min-width:0">
+              <div style="font-weight:600; font-size:13px; color:${row.isMe ? 'var(--gold)' : 'var(--text)'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">
+                ${escapeHtml(row.name)}${row.isFounder ? ' 👑' : ''}${row.isMe ? ' (Bạn)' : ''}
+              </div>
+              <div style="font-size:11px; color:var(--text-dim)">${escapeHtml(row.mindStateIcon)} ${escapeHtml(row.mindStateName)} · Kiếp ${row.reincarnations + 1}</div>
+            </div>
+          </div>
+          <span class="tag ${row.rank === 1 ? 'gold' : 'accent'}" style="flex-shrink:0">${escapeHtml(row.realmName)}</span>
+        </div>`).join('');
     }
 
     function renderAll() {
