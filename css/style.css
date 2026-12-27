@@ -1514,3 +1514,64 @@ html[data-theme="light"] {
   color: #0b1414;
   margin-top: 2px;
 }
+
+
+/* ==========================================================================
+   Progressive Stances, Tâm Cảnh Progress & Vân Đỉnh Đạo Bảng
+   ========================================================================== */
+.stance-bar {
+  flex-wrap: wrap;
+}
+.stance-bar .stance-btn {
+  min-width: 82px;
+}
+
+.mind-progress-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.mind-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--gold));
+  transition: width 0.35s ease;
+}
+
+.lb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-soft);
+}
+
+.lb-row.is-me {
+  border-color: rgba(var(--gold-rgb), 0.52);
+  background: rgba(var(--gold-rgb), 0.08);
+}
+
+.lb-rank {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(var(--accent-rgb), 0.16);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.lb-rank.top1 {
+  background: rgba(var(--gold-rgb), 0.25);
+  color: var(--gold);
+}
