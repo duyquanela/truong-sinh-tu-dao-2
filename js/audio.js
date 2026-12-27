@@ -37,6 +37,7 @@
       this.chimeTimer = null;
       this.sanctuaryId = 'hut';
       this.mood = 'calm';
+      this.soundscape = 'auto';
       this.enabled = this.loadPref();
       this.unlocked = false;
     }
@@ -127,10 +128,11 @@
 
     scheduleAmbientNote() {
       if (this.chimeTimer) clearTimeout(this.chimeTimer);
-      const delay = 4800 + Math.random() * 6500;
+      const delay = this.soundscape === 'temple_bell' ? 7500 + Math.random() * 5500 : 4800 + Math.random() * 6500;
       this.chimeTimer = setTimeout(() => {
-        if (this.enabled && this.ctx && this.ctx.state === 'running') {
-          this.playGuqinNote();
+        if (this.enabled && this.ctx && this.ctx.state === 'running' && this.soundscape !== 'silence') {
+          if (this.soundscape === 'temple_bell') this.playTempleBell(false);
+          else this.playGuqinNote();
         }
         this.scheduleAmbientNote();
       }, delay);
@@ -174,7 +176,74 @@
 
     setSanctuary(sanctuaryId) {
       this.sanctuaryId = sanctuaryId || 'hut';
-      this.applySanctuaryProfile(this.sanctuaryId);
+      if (this.soundscape === 'auto') this.applySanctuaryProfile(this.sanctuaryId);
+    }
+
+    setSoundscape(mode, autoEnable = false) {
+      const allowed = new Set(['auto', 'rain_bamboo', 'night_stream', 'mountain_wind', 'temple_bell', 'silence']);
+      this.soundscape = allowed.has(mode) ? mode : 'auto';
+      if (this.soundscape === 'silence') {
+        if (this.ctx && this.noiseGain && this.droneGain) {
+          const now = this.ctx.currentTime;
+          this.noiseGain.gain.setTargetAtTime(0.0001, now, 0.4);
+          this.droneGain.gain.setTargetAtTime(0.0001, now, 0.4);
+        }
+        return this.enabled;
+      }
+      if (autoEnable && !this.enabled) {
+        this.enabled = true;
+        this.savePref();
+      }
+      if (this.enabled && this.ensureContext()) {
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        this.master.gain.setTargetAtTime(0.55, this.ctx.currentTime, 0.25);
+      }
+      this.applySoundscapeProfile();
+      return this.enabled;
+    }
+
+    applySoundscapeProfile() {
+      if (!this.ctx || !this.noiseFilter || !this.droneOsc) return;
+      const now = this.ctx.currentTime;
+      if (this.soundscape === 'auto') {
+        this.droneGain.gain.setTargetAtTime(0.018, now, 0.8);
+        this.applySanctuaryProfile(this.sanctuaryId);
+        return;
+      }
+      const profiles = {
+        rain_bamboo: { type: 'bandpass', cutoff: 520, q: 0.9, gain: 0.085, drone: 130.81, droneGain: 0.012 },
+        night_stream: { type: 'bandpass', cutoff: 880, q: 1.4, gain: 0.068, drone: 164.81, droneGain: 0.014 },
+        mountain_wind: { type: 'lowpass', cutoff: 340, q: 2.2, gain: 0.075, drone: 196.0, droneGain: 0.02 },
+        temple_bell: { type: 'lowpass', cutoff: 260, q: 0.8, gain: 0.028, drone: 110.0, droneGain: 0.024 }
+      };
+      const p = profiles[this.soundscape];
+      if (!p) return;
+      this.noiseFilter.type = p.type;
+      this.noiseFilter.frequency.setTargetAtTime(p.cutoff, now, 0.8);
+      this.noiseFilter.Q.setTargetAtTime(p.q, now, 0.8);
+      this.noiseGain.gain.setTargetAtTime(p.gain, now, 0.8);
+      this.droneOsc.frequency.setTargetAtTime(p.drone, now, 1.0);
+      this.droneGain.gain.setTargetAtTime(p.droneGain, now, 0.8);
+      if (this.soundscape === 'temple_bell') this.playTempleBell(false);
+    }
+
+    playTeaPour() {
+      if (!this.enabled || !this.ensureContext()) return;
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      const now = this.ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+        gain.gain.setValueAtTime(0.0001, now + idx * 0.08);
+        gain.gain.linearRampToValueAtTime(0.045, now + idx * 0.08 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + 0.9);
+        osc.connect(gain);
+        gain.connect(this.master);
+        osc.start(now + idx * 0.08);
+        osc.stop(now + idx * 0.08 + 0.95);
+      });
     }
 
     setMood(mood) {

@@ -103,10 +103,29 @@
       spiritStageTag: document.getElementById('spiritStageTag'),
       spiritMoodTag: document.getElementById('spiritMoodTag'),
       btnDivination: document.getElementById('btnDivination'),
+      btnTeaOpen: document.getElementById('btnTeaOpen'),
+      btnSoundscapeOpen: document.getElementById('btnSoundscapeOpen'),
       btnLanternOpen: document.getElementById('btnLanternOpen'),
       btnBreatheOpen: document.getElementById('btnBreatheOpen'),
       btnSleepQuick: document.getElementById('btnSleepQuick'),
       btnOpenAiConfig: document.getElementById('btnOpenAiConfig'),
+      modalTea: document.getElementById('modalTea'),
+      teaWisdomBox: document.getElementById('teaWisdomBox'),
+      btnDrinkTea: document.getElementById('btnDrinkTea'),
+      btnCloseTea: document.getElementById('btnCloseTea'),
+      modalSoundscape: document.getElementById('modalSoundscape'),
+      soundscapeList: document.getElementById('soundscapeList'),
+      btnCloseSoundscape: document.getElementById('btnCloseSoundscape'),
+      tabOnboardCreate: document.getElementById('tabOnboardCreate'),
+      tabOnboardLogin: document.getElementById('tabOnboardLogin'),
+      onboardPaneCreate: document.getElementById('onboardPaneCreate'),
+      onboardPaneLogin: document.getElementById('onboardPaneLogin'),
+      onboardRegUser: document.getElementById('onboardRegUser'),
+      onboardRegPass: document.getElementById('onboardRegPass'),
+      onboardRegEmail: document.getElementById('onboardRegEmail'),
+      onboardLoginUser: document.getElementById('onboardLoginUser'),
+      onboardLoginPass: document.getElementById('onboardLoginPass'),
+      btnOnboardLogin: document.getElementById('btnOnboardLogin'),
       modalLantern: document.getElementById('modalLantern'),
       lanternCatchBox: document.getElementById('lanternCatchBox'),
       btnLanternBless: document.getElementById('btnLanternBless'),
@@ -499,6 +518,86 @@
       el.modalFocus?.classList.add('open');
     });
 
+    // --- 🍵 Hòa Trà Ngộ Đạo (1 lần/ngày) ---
+    function renderTeaModal() {
+      const st = engine.state;
+      const today = new Date().toISOString().slice(0, 10);
+      const drankToday = st.lastTeaDate === today;
+      const buffActive = st.teaBuffUntilMs && Date.now() < st.teaBuffUntilMs;
+      const minsLeft = buffActive ? Math.max(1, Math.ceil((st.teaBuffUntilMs - Date.now()) / 60000)) : 0;
+      if (st.lastTeaWisdom) {
+        el.teaWisdomBox.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px">
+            <span class="tag gold">🍵 ${escapeHtml(st.lastTeaWisdom.name)}</span>
+            ${buffActive ? `<span class="tag accent">Thanh Tâm · còn ${minsLeft}p</span>` : '<span class="tag">Ngộ Đạo</span>'}
+          </div>
+          <div style="font-size:13.5px; line-height:1.58; color:var(--text); font-style:italic">“${escapeHtml(st.lastTeaWisdom.quote)}”</div>`;
+      } else {
+        el.teaWisdomBox.innerHTML = `<div class="card-desc">Nước suối đã sôi, hương trà thoang thoảng. Chạm nút bên dưới để cùng Mặc Ngọc nhấp chén Linh Trà hôm nay.</div>`;
+      }
+      if (el.btnDrinkTea) {
+        el.btnDrinkTea.disabled = drankToday;
+        el.btnDrinkTea.textContent = drankToday ? '✓ Hôm Nay Đã Nhấp Linh Trà' : '🍵 Nhấp Chén Linh Trà';
+      }
+    }
+    el.btnTeaOpen?.addEventListener('click', () => { renderTeaModal(); el.modalTea?.classList.add('open'); });
+    el.btnCloseTea?.addEventListener('click', () => el.modalTea?.classList.remove('open'));
+    el.btnDrinkTea?.addEventListener('click', async () => {
+      if (!engine.drinkSpiritTea) return;
+      const res = await engine.drinkSpiritTea();
+      if (!res || !res.ok) showToast((res && res.msg) || 'Hôm nay đã nhấp trà rồi!', 3500);
+      else {
+        if (audio && audio.playTeaPour) audio.playTeaPour();
+        canvasScene.pulseSpiritOrb();
+        showToast(`🍵 ${res.tea.name} — Thanh Tâm +10% Linh Khí (30 phút) & +12 Tâm Cảnh!`, 4600);
+        renderTeaModal();
+        renderAll();
+      }
+    });
+
+    // --- 🎶 Bản Giao Hưởng Linh Khí (Soundscape Chooser) ---
+    const SOUNDSCAPE_ITEMS = [
+      { id: 'auto', icon: '✨', name: 'Tự Động Theo Linh Địa', desc: 'Tự biến đổi theo động phủ & cảnh giới hiện tại.' },
+      { id: 'rain_bamboo', icon: '🌧️', name: 'Mưa Rừng Trúc', desc: 'Tiếng mưa bụi rơi dịu trên tán trúc thanh tịnh.' },
+      { id: 'night_stream', icon: '💧', name: 'Suối Chảy Đêm', desc: 'Tiếng suối nguồn róc rách bên vách đá đêm thanh vắng.' },
+      { id: 'mountain_wind', icon: '🍃', name: 'Gió Đỉnh Núi', desc: 'Làn gió cao nguyên lồng lộng cuốn tan ưu phiền.' },
+      { id: 'temple_bell', icon: '🔔', name: 'Chuông Chùa Xa', desc: 'Tiếng chuông khánh trầm ấm ngân vang từng nhịp dài.' },
+      { id: 'silence', icon: '🤫', name: 'Tĩnh Lặng Tuyệt Đối', desc: 'Tắt hoàn toàn âm nền để tập trung sâu.' }
+    ];
+    function applySoundscapeUI(mode, autoEnable = false) {
+      if (audio && audio.setSoundscape) {
+        audio.setSoundscape(mode, autoEnable);
+        updateAudioIcons();
+      }
+      if (mode === 'rain_bamboo') canvasScene.setMood('rain');
+      else if (mode === 'night_stream') canvasScene.setWeather('water_motes');
+      else if (mode === 'mountain_wind') canvasScene.setWeather('clouds');
+      else if (mode === 'temple_bell') canvasScene.setMood('warm');
+    }
+    function renderSoundscapeModal() {
+      const cur = engine.state.soundscape || 'auto';
+      el.soundscapeList.innerHTML = SOUNDSCAPE_ITEMS.map((item) => `
+        <button type="button" class="choice-btn ${cur === item.id ? 'tone-safe' : ''}" data-sc-id="${item.id}" style="width:100%; text-align:left">
+          <div>
+            <div style="font-weight:600; font-size:13px">${item.icon} ${escapeHtml(item.name)}</div>
+            <div style="font-size:11.5px; color:var(--text-dim)">${escapeHtml(item.desc)}</div>
+          </div>
+          <span class="tag ${cur === item.id ? 'gold' : 'accent'}">${cur === item.id ? 'Đang bật' : 'Chọn'}</span>
+        </button>`).join('');
+      el.soundscapeList.querySelectorAll('[data-sc-id]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const sc = btn.dataset.scId;
+          applySoundscapeUI(sc, sc !== 'silence');
+          await engine.setSoundscape(sc);
+          const meta = SOUNDSCAPE_ITEMS.find((x) => x.id === sc);
+          showToast(`🎶 Đã chuyển âm cảnh: ${meta ? meta.name : sc}`);
+          renderSoundscapeModal();
+        });
+      });
+    }
+    el.btnSoundscapeOpen?.addEventListener('click', () => { renderSoundscapeModal(); el.modalSoundscape?.classList.add('open'); });
+    el.btnCloseSoundscape?.addEventListener('click', () => el.modalSoundscape?.classList.remove('open'));
+
     function renderFocusModal() {
       const sess = engine.state.focusSession;
       if (sess) {
@@ -688,9 +787,47 @@
       });
     });
 
+    function setOnboardMode(mode) {
+      const isLogin = mode === 'login';
+      el.tabOnboardCreate?.classList.toggle('active', !isLogin);
+      el.tabOnboardLogin?.classList.toggle('active', isLogin);
+      if (el.onboardPaneCreate) el.onboardPaneCreate.style.display = isLogin ? 'none' : 'block';
+      if (el.onboardPaneLogin) el.onboardPaneLogin.style.display = isLogin ? 'block' : 'none';
+    }
+    el.tabOnboardCreate?.addEventListener('click', () => setOnboardMode('create'));
+    el.tabOnboardLogin?.addEventListener('click', () => setOnboardMode('login'));
+
     el.btnStartDao?.addEventListener('click', async () => {
+      const regUser = el.onboardRegUser ? el.onboardRegUser.value.trim() : '';
+      const regPass = el.onboardRegPass ? el.onboardRegPass.value : '';
+      const regEmail = el.onboardRegEmail ? el.onboardRegEmail.value.trim() : '';
+      if (regUser || regPass) {
+        const res = await engine.registerAccount({
+          username: regUser,
+          password: regPass,
+          email: regEmail,
+          daoName: el.inputDaoName ? el.inputDaoName.value : regUser,
+          gender: selectedOnboardingGender
+        });
+        if (!res || !res.ok) { showToast((res && res.msg) || 'Chưa tạo được tài khoản.', 3800); return; }
+        el.modalOnboarding.classList.remove('open');
+        showToast(res.msg || 'Đã tạo tài khoản & khởi đạo thành công!', 4200);
+        renderAll();
+        return;
+      }
       await Promise.resolve(engine.setupCultivator(el.inputDaoName.value, selectedOnboardingGender));
       el.modalOnboarding.classList.remove('open');
+      renderAll();
+    });
+
+    el.btnOnboardLogin?.addEventListener('click', async () => {
+      const username = el.onboardLoginUser ? el.onboardLoginUser.value.trim() : '';
+      const password = el.onboardLoginPass ? el.onboardLoginPass.value : '';
+      const res = await engine.loginAccount({ username, password });
+      if (!res || !res.ok) { showToast((res && res.msg) || 'Đăng nhập thất bại.', 3800); return; }
+      if (el.onboardLoginPass) el.onboardLoginPass.value = '';
+      el.modalOnboarding.classList.remove('open');
+      showToast(res.msg || 'Đăng nhập thành công!', 4200);
       renderAll();
     });
 
@@ -798,6 +935,11 @@
       if (el.spiritMoodTag && Data.MOOD_META) {
         const mInfo = Data.MOOD_META[st.spiritMood || 'calm'] || Data.MOOD_META.calm;
         el.spiritMoodTag.textContent = `${mInfo.icon} ${mInfo.label}`;
+      }
+      if (el.btnTeaOpen) {
+        const teaBuffOn = st.teaBuffUntilMs && Date.now() < st.teaBuffUntilMs;
+        el.btnTeaOpen.classList.toggle('active', Boolean(teaBuffOn));
+        el.btnTeaOpen.textContent = teaBuffOn ? '🍵 Thanh Tâm +10%' : '🍵 Hòa Trà';
       }
       if (el.btnSleepQuick) {
         el.btnSleepQuick.classList.toggle('active', Boolean(st.sleepPact));
@@ -1196,14 +1338,59 @@
               <button class="action-btn js-tone-btn ${tone === 'classic' ? 'active' : ''}" data-tone="classic" style="flex:1">Cẩu Đạo Nguyên Bản</button>
             </div>
           </div>`;
-        syncSectionHtml = `
+        const acc = engine.account;
+        const accountCardHtml = acc
+          ? `
+          <div class="card highlight">
+            <div class="section-heading" style="margin-bottom:6px">
+              <span>🔐 Tài Khoản Máy Chủ</span>
+              <span class="tag gold">@${escapeHtml(acc.username)}</span>
+            </div>
+            <div class="card-desc" style="margin-bottom:8px">
+              Nhân vật <strong>${escapeHtml(st.name)}</strong> đã được bảo vệ bằng mật khẩu trên Supabase${acc.email ? ` (${escapeHtml(acc.email)})` : ''}. Bạn có thể đăng nhập bằng <strong>@${escapeHtml(acc.username)}</strong> trên bất kỳ điện thoại hay máy tính nào!
+            </div>
+            <div style="display:flex; gap:8px; margin-bottom:8px">
+              <button type="button" class="action-btn js-toggle-chgpass" style="flex:1">Đổi Mật Khẩu</button>
+              <button type="button" class="action-btn danger js-logout-device" style="flex:1">Đăng Xuất Máy Này</button>
+            </div>
+            <div class="js-chgpass-box" style="display:none; padding-top:8px; border-top:1px solid var(--border-soft)">
+              <input class="field-input js-old-pass" type="password" maxlength="72" placeholder="Mật khẩu hiện tại..." style="margin-bottom:6px" />
+              <input class="field-input js-new-pass" type="password" maxlength="72" placeholder="Mật khẩu mới (≥ 6 ký tự)..." style="margin-bottom:6px" />
+              <button type="button" class="action-btn js-save-chgpass" style="width:100%">Cập Nhật Mật Khẩu</button>
+            </div>
+          </div>`
+          : `
+          <div class="card highlight">
+            <div class="section-heading" style="margin-bottom:6px">
+              <span>🔐 Tạo Tài Khoản Nhanh (Đăng Nhập Máy Khác)</span>
+              <span class="tag accent">Chưa gắn</span>
+            </div>
+            <div class="card-desc" style="margin-bottom:8px">
+              Đặt <strong>Tên đăng nhập + Mật khẩu</strong> để gắn trực tiếp vào nhân vật <strong>${escapeHtml(st.name)}</strong> (giữ nguyên 100% cảnh giới &amp; đặc quyền). Sau đó bạn đăng nhập lại trên iPhone/PC bất cứ lúc nào!
+            </div>
+            <input class="field-input js-acc-reg-user" type="text" maxlength="24" autocomplete="username" placeholder="Tên đăng nhập (3-24 ký tự không dấu, VD: dan99)" style="margin-bottom:6px" />
+            <input class="field-input js-acc-reg-pass" type="password" maxlength="72" autocomplete="new-password" placeholder="Mật khẩu (tối thiểu 6 ký tự)" style="margin-bottom:6px" />
+            <input class="field-input js-acc-reg-email" type="email" maxlength="120" autocomplete="email" placeholder="Email (không bắt buộc)" style="margin-bottom:8px" />
+            <div style="display:flex; gap:8px">
+              <button type="button" class="action-btn js-acc-register-btn" style="flex:2">Tạo &amp; Gắn Tài Khoản</button>
+              <button type="button" class="action-btn js-toggle-switch-login" style="flex:1">Đăng Nhập</button>
+            </div>
+            <div class="js-switch-login-box" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border-soft)">
+              <div style="font-size:11.5px; color:var(--gold); margin-bottom:6px">Đăng nhập tài khoản đã có sẵn trên Supabase:</div>
+              <input class="field-input js-acc-login-user" type="text" maxlength="24" placeholder="Tên đăng nhập..." style="margin-bottom:6px" />
+              <input class="field-input js-acc-login-pass" type="password" maxlength="72" placeholder="Mật khẩu..." style="margin-bottom:6px" />
+              <button type="button" class="action-btn js-acc-login-btn" style="width:100%">Đăng Nhập Ngay</button>
+            </div>
+          </div>`;
+
+        syncSectionHtml = accountCardHtml + `
           <div class="card">
             <div class="section-heading" style="margin-bottom:6px">
               <span>Đồng Bộ Supabase (Chống Hack 100%)</span>
               <span class="tag accent">PostgreSQL RLS</span>
             </div>
             <div class="card-desc" style="margin-bottom:8px">
-              Mọi chỉ số, đồng hồ &amp; xác suất đột phá đều tính trên máy chủ <strong>Supabase PostgreSQL</strong> (chặn tuyệt đối F12 / chỉnh giờ / sửa Save). Tạo <strong>Mã Chuyển Thiết Bị 1 lần</strong> (hiệu lực 10 phút) để đồng bộ giữa Điện thoại &amp; PC.
+              Mọi chỉ số, đồng hồ &amp; xác suất đột phá đều tính trên máy chủ <strong>Supabase PostgreSQL</strong>. Ngoài đăng nhập tài khoản, bạn vẫn có thể tạo <strong>Mã Chuyển Thiết Bị 1 lần</strong> (10 phút).
             </div>
             <button class="action-btn js-create-transfer" style="width:100%; margin-bottom:8px">Tạo Mã Chuyển Thiết Bị (10 phút)</button>
             <input class="field-input js-transfer-input mono" maxlength="24" placeholder="Nhập mã TSTD-XXXX-XXXX-XXXX từ máy cũ..." />
@@ -1392,6 +1579,44 @@
       });
 
       if (isServerAuth) {
+        container.querySelector('.js-acc-register-btn')?.addEventListener('click', async () => {
+          const u = container.querySelector('.js-acc-reg-user')?.value.trim() || '';
+          const p = container.querySelector('.js-acc-reg-pass')?.value || '';
+          const em = container.querySelector('.js-acc-reg-email')?.value.trim() || '';
+          const res = await engine.registerAccount({ username: u, password: p, email: em });
+          if (!res || !res.ok) showToast((res && res.msg) || 'Chưa tạo được tài khoản.', 3800);
+          else { showToast(res.msg || 'Đã liên kết tài khoản thành công!', 4500); renderAll(); }
+        });
+        container.querySelector('.js-toggle-switch-login')?.addEventListener('click', () => {
+          const box = container.querySelector('.js-switch-login-box');
+          if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
+        });
+        container.querySelector('.js-acc-login-btn')?.addEventListener('click', async () => {
+          const u = container.querySelector('.js-acc-login-user')?.value.trim() || '';
+          const p = container.querySelector('.js-acc-login-pass')?.value || '';
+          const res = await engine.loginAccount({ username: u, password: p });
+          if (!res || !res.ok) showToast((res && res.msg) || 'Đăng nhập thất bại.', 3800);
+          else { showToast(res.msg || 'Đăng nhập thành công!', 4200); renderAll(); }
+        });
+        container.querySelector('.js-toggle-chgpass')?.addEventListener('click', () => {
+          const box = container.querySelector('.js-chgpass-box');
+          if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
+        });
+        container.querySelector('.js-save-chgpass')?.addEventListener('click', async () => {
+          const oldP = container.querySelector('.js-old-pass')?.value || '';
+          const newP = container.querySelector('.js-new-pass')?.value || '';
+          const res = await engine.changePassword({ currentPassword: oldP, newPassword: newP });
+          if (!res || !res.ok) showToast((res && res.msg) || 'Đổi mật khẩu thất bại.', 3600);
+          else { showToast(res.msg || 'Đã đổi mật khẩu!'); renderAll(); }
+        });
+        container.querySelector('.js-logout-device')?.addEventListener('click', async () => {
+          if (confirm('Đăng xuất khỏi thiết bị này? (Dữ liệu vẫn an toàn trên máy chủ Supabase để đăng nhập lại bất cứ lúc nào.)')) {
+            await engine.logoutLocalDevice();
+            setOnboardMode('login');
+            el.modalOnboarding.classList.add('open');
+            showToast('Đã đăng xuất khỏi thiết bị này.');
+          }
+        });
         container.querySelectorAll('.js-tone-btn').forEach((btn) => {
           btn.addEventListener('click', async () => {
             await engine.setTone(btn.dataset.tone);
@@ -1609,6 +1834,8 @@
       } else if (evt === 'mood_change' && payload) {
         canvasScene.setMood(payload);
         if (audio) audio.setMood(payload);
+      } else if (evt === 'soundscape_change' && payload) {
+        applySoundscapeUI(payload, payload !== 'silence');
       } else if (evt === 'tamper_detected' && payload) {
         if (audio) audio.playWarning();
         showToast(payload.msg || 'Phát hiện can thiệp dữ liệu trái phép!', 4500);
@@ -1622,7 +1849,10 @@
       updateAudioIcons();
       canvasScene.setTier(engine.getRealm().tierId);
       canvasScene.setArtwork(Realms.getArtPath(engine.state.gender, engine.getRealm().tierId));
-      if (audio) audio.setSanctuary(engine.state.sanctuaryId);
+      if (audio) {
+        audio.setSanctuary(engine.state.sanctuaryId);
+        if (engine.state.soundscape && engine.state.soundscape !== 'auto') audio.setSoundscape(engine.state.soundscape, false);
+      }
       if (!engine.state.initialized) el.modalOnboarding.classList.add('open');
       else if (engine.offlineSummary) showOfflineModal(engine.offlineSummary);
       renderAll();

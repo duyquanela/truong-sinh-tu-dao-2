@@ -61,6 +61,10 @@
       exposure: 6,
       stance: 'balanced',
       mindStateExp: 0,
+      lastTeaDate: null,
+      teaBuffUntilMs: null,
+      lastTeaWisdom: null,
+      soundscape: 'auto',
       sanctuaryId: 'hut',
       ownedSanctuaries: ['hut'],
       mindArtId: 'quy_tuc',
@@ -119,6 +123,10 @@
     st.exposure = Number(raw.exposure) || 0;
     st.stance = raw.stance || 'balanced';
     st.mindStateExp = Number(raw.mindStateExp) || 0;
+    st.lastTeaDate = raw.lastTeaDate ? String(raw.lastTeaDate) : null;
+    st.teaBuffUntilMs = raw.teaBuffUntilMs ? Number(raw.teaBuffUntilMs) : null;
+    st.lastTeaWisdom = raw.lastTeaWisdom && typeof raw.lastTeaWisdom === 'object' ? Object.assign({}, raw.lastTeaWisdom) : null;
+    st.soundscape = raw.soundscape || 'auto';
     st.sanctuaryId = raw.sanctuaryId || 'hut';
     st.ownedSanctuaries = Array.isArray(raw.ownedSanctuaries) ? raw.ownedSanctuaries.slice() : ['hut'];
     st.mindArtId = raw.mindArtId || 'quy_tuc';
@@ -182,6 +190,10 @@
       exposure: st.exposure,
       stance: st.stance,
       mindStateExp: st.mindStateExp,
+      lastTeaDate: st.lastTeaDate,
+      teaBuffUntilMs: st.teaBuffUntilMs,
+      lastTeaWisdom: st.lastTeaWisdom ? Object.freeze(Object.assign({}, st.lastTeaWisdom)) : null,
+      soundscape: st.soundscape,
       sanctuaryId: st.sanctuaryId,
       ownedSanctuaries: Object.freeze(st.ownedSanctuaries.slice()),
       mindArtId: st.mindArtId,
@@ -235,12 +247,14 @@
         timer: null,
         tabLock: null,
         tabLockedOut: false,
-        sessionToken: loadSessionToken()
+        sessionToken: loadSessionToken(),
+        account: null
       });
     }
 
     get isServerAuthoritative() { return true; }
     get state() { return buildReadOnlyView(STATES.get(this)); }
+    get account() { const a = META.get(this).account; return a ? Object.freeze(Object.assign({}, a)) : null; }
     get offlineSummary() { return META.get(this).offlineSummary; }
     clearOfflineSummary() { META.get(this).offlineSummary = null; }
     setBreakthroughPending(flag) { META.get(this).breakthroughPending = !!flag; }
@@ -291,6 +305,9 @@
         if (data && data.sessionToken) {
           meta.sessionToken = String(data.sessionToken);
           saveSessionToken(meta.sessionToken);
+        }
+        if (data && Object.prototype.hasOwnProperty.call(data, 'account')) {
+          meta.account = data.account || null;
         }
 
         if (data && data.state) {
@@ -388,7 +405,8 @@
       const focusMult = st.focusSession ? 1.15 : 1.0;
       const omenQiMult = st.dailyOmen ? (st.dailyOmen.qiMult || 1.0) : 1.0;
       const mindMult = 1 + (this.getMindState().qiBonus || 0);
-      return base.mul(this.getSanctuary().qiMult * this.getMindArt().qiMult * this.getStance().qiMult * calmMult * focusMult * omenQiMult * this.getDaoFruitMult() * this.getSignatureArtMult() * mindMult);
+      const teaMult = st.teaBuffUntilMs && Date.now() < st.teaBuffUntilMs ? 1.1 : 1.0;
+      return base.mul(this.getSanctuary().qiMult * this.getMindArt().qiMult * this.getStance().qiMult * calmMult * focusMult * omenQiMult * this.getDaoFruitMult() * this.getSignatureArtMult() * mindMult * teaMult);
     }
     getEssencePerYear() {
       const st = STATES.get(this);
@@ -526,6 +544,33 @@
     async getLeaderboard() {
       return this._apiCall('leaderboard', {});
     }
+    async drinkSpiritTea() {
+      const res = await this._apiCall('tea_drink', {});
+      return res.ok ? Object.assign({ ok: true }, res.actionResult || {}) : { ok: false, msg: res.msg, data: res.data };
+    }
+    async setSoundscape(soundscape) {
+      const res = await this._apiCall('set_soundscape', { soundscape });
+      if (res.ok) this.emit('soundscape_change', soundscape);
+      return res;
+    }
+    async registerAccount(payload) {
+      return this._apiCall('auth_register', payload || {});
+    }
+    async loginAccount(payload) {
+      return this._apiCall('auth_login', payload || {});
+    }
+    async changePassword(payload) {
+      return this._apiCall('auth_change_password', payload || {});
+    }
+    async logoutLocalDevice() {
+      const meta = META.get(this);
+      meta.sessionToken = null;
+      meta.account = null;
+      saveSessionToken(null);
+      STATES.set(this, defaultState());
+      this.emit('state');
+      return { ok: true };
+    }
     async selectSanctuary(id) { return this._apiCall('sanctuary', { id }); }
     async selectMindArt(id) { return this._apiCall('mind_art', { id }); }
     async useProvision(id) { return this._apiCall('provision', { id }); }
@@ -581,6 +626,7 @@
         if (data && data.ok && data.state) {
           STATES.set(this, hydrateServerState(data.state));
           if (data.mood) this.emit('mood_change', data.mood);
+          if (data.soundscape) this.emit('soundscape_change', data.soundscape);
           this.emit('chat', { role: 'assistant', text: data.reply });
           this.emit('state');
         }
