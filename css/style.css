@@ -1414,3 +1414,103 @@ html[data-theme="light"] {
 .card.locked {
   opacity: 0.62;
 }
+
+
+/* ==========================================================================
+   Khí Linh AI v3: Sky Lanterns, 1-Min Guided Breathing Orb & Tools Strip
+   ========================================================================== */
+.chat-tools-strip {
+  display: flex;
+  gap: 6px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border-soft);
+  background: rgba(14, 19, 24, 0.52);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.chat-tools-strip::-webkit-scrollbar { display: none; }
+
+.tool-pill-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: rgba(var(--accent-rgb), 0.11);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  color: var(--text);
+  transition: background 0.15s, border-color 0.15s;
+}
+.tool-pill-btn:hover {
+  background: rgba(var(--accent-rgb), 0.22);
+  border-color: rgba(var(--accent-rgb), 0.55);
+}
+.tool-pill-btn.active {
+  background: rgba(var(--gold-rgb), 0.18);
+  border-color: rgba(var(--gold-rgb), 0.55);
+  color: var(--gold);
+}
+
+.lantern-card {
+  padding: 14px;
+  border-radius: 14px;
+  margin-bottom: 10px;
+  background: radial-gradient(circle at top center, rgba(242, 200, 120, 0.16), rgba(20, 26, 32, 0.85) 75%);
+  border: 1px solid rgba(var(--gold-rgb), 0.42);
+  box-shadow: 0 6px 24px rgba(242, 195, 110, 0.08);
+}
+
+.breath-orb-stage {
+  height: 196px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 8px 0 10px;
+}
+
+.breath-orb {
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 38% 35%, rgba(255, 255, 255, 0.85), rgba(var(--accent-rgb), 0.65) 42%, rgba(var(--accent-rgb), 0.16) 76%, transparent 100%);
+  border: 1.5px solid rgba(var(--accent-rgb), 0.65);
+  box-shadow: 0 0 32px rgba(var(--accent-rgb), 0.35);
+  transform: scale(0.92);
+  transition: transform 4s ease-in-out, box-shadow 1.2s ease;
+}
+
+.breath-orb.inhale {
+  transform: scale(1.42);
+  transition-duration: 4s;
+  box-shadow: 0 0 54px rgba(var(--accent-rgb), 0.62);
+}
+
+.breath-orb.hold {
+  transform: scale(1.42);
+  transition-duration: 0.4s;
+  box-shadow: 0 0 62px rgba(var(--gold-rgb), 0.65);
+}
+
+.breath-orb.exhale {
+  transform: scale(0.86);
+  transition-duration: 6s;
+  box-shadow: 0 0 24px rgba(var(--accent-rgb), 0.25);
+}
+
+.breath-phase-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0b1414;
+  text-shadow: 0 1px 6px rgba(255, 255, 255, 0.65);
+}
+
+.breath-count {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0b1414;
+  margin-top: 2px;
+}
