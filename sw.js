@@ -4,7 +4,7 @@
  * - Cache-First for /assets/* artwork
  * - Never intercepts /api/* or cross-origin requests
  */
-const CACHE_NAME = 'tstd-v2-sec-6';
+const CACHE_NAME = 'tstd-v2-sec-7';
 const CORE_ASSETS = [
   './',
   './index.html',

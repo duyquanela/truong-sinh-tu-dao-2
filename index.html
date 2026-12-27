@@ -232,6 +232,12 @@
             </div>
           </div>
 
+          <div class="chat-tools-strip">
+            <button id="btnLanternOpen" type="button" class="tool-pill-btn" title="Thả &amp; nhặt Đèn Trời Truyền Âm từ các đạo hữu khác">🏮 Đèn Trời</button>
+            <button id="btnBreatheOpen" type="button" class="tool-pill-btn" title="Hít thở thư giãn 4-4-6 trong 1 phút cùng Ngọc Bội">🫧 Thở 1 Phút</button>
+            <button id="btnSleepQuick" type="button" class="tool-pill-btn" title="An Giấc Dưỡng Thần — ngủ sớm nhận +15% Linh Khí sáng mai">🌙 Dưỡng Thần</button>
+          </div>
+
           <div id="chatMessages" class="chat-messages"></div>
           <div id="quickPromptsBar" class="quick-prompts"></div>
 
@@ -396,6 +402,45 @@
         Để bảo toàn dữ liệu niêm phong và chống xung đột lưu trữ, trò chơi chỉ hoạt động trên một thẻ trình duyệt tại một thời điểm.
       </p>
       <button id="btnReclaimTab" class="btn-primary-full">Tiếp Tục Tu Hành Tại Thẻ Này</button>
+    </div>
+  </div>
+
+  <div id="modalLantern" class="modal-backdrop">
+    <div class="modal-box">
+      <h2 class="modal-title">🏮 Đèn Trời Truyền Âm</h2>
+      <p class="modal-sub">Thả lời chúc bình an ẩn danh lên biển mây Supabase, hoặc vớt một chiếc đèn từ đạo hữu hữu duyên phương xa.</p>
+      <div id="lanternCatchBox" class="lantern-card">
+        <div class="card-desc">Đang vớt đèn trời từ biển mây...</div>
+      </div>
+      <div style="display:flex; gap:8px; margin-bottom:12px">
+        <button id="btnLanternBless" type="button" class="action-btn" style="flex:1">✨ Gửi Chúc Phúc</button>
+        <button id="btnLanternNext" type="button" class="btn-subtle" style="flex:1; padding:8px">Vớt Đèn Khác</button>
+      </div>
+      <div class="card" style="margin-bottom:8px">
+        <label class="field-label" for="lanternInput" style="margin-top:0">Thả Đèn Trời Của Bạn (1 lần/ngày · Ẩn danh)</label>
+        <textarea id="lanternInput" class="field-textarea" rows="2" maxlength="140" placeholder="Ví dụ: Chúc đạo hữu nhặt được đèn này hôm nay lòng nhẹ như mây, mọi việc hanh thông..."></textarea>
+        <button id="btnLanternSend" type="button" class="btn-primary-full" style="margin-top:8px">Thả Đèn Lên Biển Mây</button>
+      </div>
+      <div id="lanternMyStatus" style="font-size:11.5px; color:var(--text-dim); text-align:center; margin-bottom:8px"></div>
+      <button id="btnCloseLantern" type="button" class="btn-subtle" style="width:100%; padding:10px">Đóng</button>
+    </div>
+  </div>
+
+  <div id="modalBreathe" class="modal-backdrop">
+    <div class="modal-box" style="text-align:center">
+      <h2 class="modal-title">🫧 Nhịp Thở Thiền 1 Phút</h2>
+      <p class="modal-sub">Thả lỏng vai, thở chậm cùng ánh sáng Ngọc Bội (Hít 4s · Giữ 4s · Thở 6s · 4 chu kỳ) để nhận +12% Linh Khí &amp; -10% Độ Bộc Lộ.</p>
+      <div class="breath-orb-stage">
+        <div id="breathOrb" class="breath-orb">
+          <div id="breathPhaseText" class="breath-phase-label">Sẵn Sàng</div>
+          <div id="breathCountText" class="breath-count mono">56s</div>
+        </div>
+      </div>
+      <div id="breathCycleHint" style="font-size:12px; color:var(--text-dim); margin-bottom:12px">Chu kỳ 0 / 4 · Nhịp chuẩn 4-4-6</div>
+      <div style="display:flex; gap:8px">
+        <button id="btnCloseBreathe" type="button" class="btn-subtle" style="flex:1; padding:11px">Đóng</button>
+        <button id="btnStartBreathe" type="button" class="btn-primary-full" style="margin-top:0; flex:2">Bắt Đầu Hít Thở</button>
+      </div>
     </div>
   </div>
 
