@@ -4,7 +4,7 @@
  * - Cache-First for /assets/* artwork
  * - Never intercepts /api/* or cross-origin requests
  */
-const CACHE_NAME = 'tstd-v2-sec-2';
+const CACHE_NAME = 'tstd-v2-pwa-11';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -19,6 +19,10 @@ const CORE_ASSETS = [
   './js/engine.js',
   './js/canvas-scene.js',
   './js/ui.js',
+  './assets/art/icon-180.png',
+  './assets/art/icon-192.png',
+  './assets/art/icon-512.png',
+  './assets/art/icon-maskable-512.png',
   './assets/art/male_mortal.jpg',
   './assets/art/female_mortal.jpg',
   './assets/art/male_spirit.jpg',
@@ -49,6 +53,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
+  // Cache-first for static artwork images
   if (url.pathname.includes('/assets/')) {
     event.respondWith(
       caches.match(req).then((cached) => {
@@ -65,6 +70,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Network-first for HTML, JS, CSS, manifest so updates take effect immediately
   event.respondWith(
     fetch(req)
       .then((res) => {
@@ -74,6 +80,6 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req))
+      .catch(() => caches.match(req).then((hit) => hit || (req.mode === 'navigate' ? caches.match('./index.html') : undefined)))
   );
 });

@@ -83,6 +83,8 @@ body {
   line-height: 1.5;
   overflow: hidden;
   touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 .mono {
@@ -998,8 +1000,9 @@ button {
   }
   .header-meta {
     width: 100%;
-    gap: 5px;
+    gap: 4px;
     justify-content: flex-end;
+    min-width: 0;
   }
   .header-meta .stat-pill:first-of-type {
     margin-right: 0;
@@ -1008,14 +1011,31 @@ button {
     margin-right: auto;
   }
   .stat-pill {
-    font-size: 11px;
-    padding: 3px 7px;
-    gap: 4px;
+    font-size: 10.5px;
+    padding: 3px 6px;
+    gap: 3px;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .icon-btn {
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+  .icon-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+/* Prevent iOS Safari auto-zoom on form/chat focus (<16px inputs trigger viewport zoom) */
+@media (max-width: 1023px) {
+  .chat-input,
+  .field-input,
+  .field-select,
+  .field-textarea {
+    font-size: 16px;
   }
 }
 
