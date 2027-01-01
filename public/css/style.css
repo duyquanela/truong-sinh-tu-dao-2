@@ -25,7 +25,10 @@
   --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
+  --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
   --nav-h: 64px;
   --header-h: 58px;
 }
@@ -130,15 +133,15 @@ button {
   background: radial-gradient(circle at 50% 20%, rgba(var(--accent-rgb), 0.06), transparent 60%), var(--bg);
 }
 
-/* Top Status Header */
+/* Top Status Header (iPhone Notch / Dynamic Island safe-area aware) */
 .top-header {
-  height: var(--header-h);
-  padding: 8px 14px;
+  min-height: calc(var(--header-h) + var(--safe-top));
+  padding: calc(8px + var(--safe-top)) calc(14px + var(--safe-right)) 8px calc(14px + var(--safe-left));
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  background: rgba(10, 13, 16, 0.88);
+  background: rgba(10, 13, 16, 0.92);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border-soft);
   z-index: 20;
@@ -722,12 +725,24 @@ button {
 }
 
 /* ==========================================================================
-   Khí Linh AI Chat Panel
+   Right-Column Subpanes & Khí Linh AI Chat Panel (All Screen Sizes)
    ========================================================================== */
-.chat-panel {
+.right-subpane {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.right-subpane.active {
+  display: flex;
+}
+
+.right-subpane.active.chat-panel {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  flex: 1;
   min-height: 0;
 }
 
@@ -964,28 +979,43 @@ button {
   border-bottom-color: var(--accent);
 }
 
-@media (max-width: 520px) {
+@media (max-width: 640px) {
   .top-header {
-    padding: 6px 10px;
-    gap: 6px;
+    flex-wrap: wrap;
+    row-gap: 7px;
+    column-gap: 8px;
+    padding: calc(8px + var(--safe-top)) calc(12px + var(--safe-right)) 8px calc(12px + var(--safe-left));
+  }
+  .header-realm {
+    width: 100%;
+    justify-content: space-between;
   }
   .realm-title {
-    font-size: 13.5px;
+    font-size: 14.5px;
   }
   .header-realm .tier-badge {
-    display: none;
+    display: inline-flex;
   }
   .header-meta {
+    width: 100%;
     gap: 5px;
+    justify-content: flex-end;
+  }
+  .header-meta .stat-pill:first-of-type {
+    margin-right: 0;
+  }
+  .header-meta .stat-pill:nth-of-type(2) {
+    margin-right: auto;
   }
   .stat-pill {
     font-size: 11px;
-    padding: 3px 6px;
-    gap: 3px;
+    padding: 3px 7px;
+    gap: 4px;
   }
   .icon-btn {
     width: 30px;
     height: 30px;
+    border-radius: 9px;
   }
 }
 
@@ -1018,17 +1048,6 @@ button {
 
   .desktop-right-tabs {
     display: grid;
-  }
-
-  .right-subpane {
-    display: none;
-    flex: 1;
-    min-height: 0;
-    flex-direction: column;
-  }
-
-  .right-subpane.active {
-    display: flex;
   }
 
   .cultivator-art {
@@ -1064,8 +1083,8 @@ body.zen-mode .stage-panel {
 .zen-exit-btn {
   display: none;
   position: fixed;
-  top: 16px;
-  right: 16px;
+  top: calc(14px + var(--safe-top));
+  right: calc(14px + var(--safe-right));
   z-index: 60;
   padding: 8px 14px;
   border-radius: 99px;
@@ -1214,16 +1233,17 @@ body.zen-mode .zen-exit-btn {
   bottom: calc(var(--nav-h) + var(--safe-bottom) + 16px);
   transform: translateX(-50%) translateY(16px);
   z-index: 120;
-  padding: 9px 16px;
-  border-radius: 99px;
+  padding: 10px 16px;
+  border-radius: 14px;
   background: rgba(15, 21, 27, 0.95);
   border: 1px solid rgba(var(--gold-rgb), 0.5);
   color: var(--text);
   font-size: 12.5px;
+  line-height: 1.45;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.25s, transform 0.25s;
-  max-width: 90vw;
+  max-width: min(90vw, 420px);
   text-align: center;
 }
 
