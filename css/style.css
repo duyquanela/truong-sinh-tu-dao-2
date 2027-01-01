@@ -1578,6 +1578,170 @@ html[data-theme="light"] {
   background: rgba(var(--gold-rgb), 0.08);
 }
 
+/* ==========================================================================
+   Linh Thức (Tĩnh · Định · Dưỡng · Minh · Thiện · Trấn Tâm 15s · Hồi Tâm)
+   ========================================================================== */
+.stage-chip-btn {
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.stage-chip-btn:hover {
+  border-color: rgba(var(--accent-rgb), 0.6);
+  background: rgba(var(--accent-rgb), 0.14);
+}
+.tool-pill-linhthuc {
+  border-color: rgba(var(--gold-rgb), 0.55);
+  background: rgba(var(--gold-rgb), 0.14);
+  color: var(--gold);
+  font-weight: 600;
+}
+.linh-thuc-modal {
+  max-height: 88dvh;
+  overflow-y: auto;
+}
+.lt-whisper-card {
+  padding: 11px 13px;
+  border-radius: 12px;
+  margin-bottom: 10px;
+  background: radial-gradient(circle at top left, rgba(var(--accent-rgb), 0.14), rgba(16, 22, 28, 0.88) 75%);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+}
+.lt-whisper-label {
+  font-size: 11px;
+  color: var(--accent);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.lt-whisper-text {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.lt-quote {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px dashed rgba(var(--gold-rgb), 0.26);
+  font-size: 12px;
+  color: var(--gold);
+  font-style: italic;
+}
+.lt-action-card {
+  margin-bottom: 10px;
+  padding: 11px 12px;
+}
+.lt-trantam-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 0 12px;
+}
+.lt-trantam-orb {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 38% 35%, rgba(255, 255, 255, 0.88), rgba(var(--accent-rgb), 0.68) 44%, rgba(var(--accent-rgb), 0.16) 78%, transparent 100%);
+  border: 1.5px solid rgba(var(--accent-rgb), 0.68);
+  box-shadow: 0 0 28px rgba(var(--accent-rgb), 0.34);
+  transform: scale(0.92);
+  transition: transform 5s ease-in-out, box-shadow 1s ease;
+}
+.lt-trantam-orb.inhale {
+  transform: scale(1.26);
+  transition-duration: 5s;
+  box-shadow: 0 0 44px rgba(var(--accent-rgb), 0.6);
+}
+.lt-trantam-orb.hold {
+  transform: scale(1.26);
+  transition-duration: 0.4s;
+  box-shadow: 0 0 50px rgba(var(--gold-rgb), 0.62);
+}
+.lt-trantam-orb.exhale {
+  transform: scale(0.86);
+  transition-duration: 5s;
+  box-shadow: 0 0 22px rgba(var(--accent-rgb), 0.25);
+}
+.lt-veins-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lt-vein-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lt-vein-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+}
+.lt-vein-name {
+  font-weight: 600;
+  color: var(--text);
+}
+.lt-vein-src {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  margin-left: 4px;
+  font-weight: 400;
+}
+.lt-vein-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.lt-vein-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--gold));
+  transition: width 0.35s ease;
+}
+.lt-details {
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-soft);
+  padding: 9px 12px;
+}
+.lt-details-summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--gold);
+  list-style: none;
+}
+.lt-details-summary::-webkit-details-marker {
+  display: none;
+}
+.lt-details-body {
+  margin-top: 8px;
+}
+.lt-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.lt-chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: rgba(var(--accent-rgb), 0.1);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  color: var(--text);
+}
+.lt-chip:hover {
+  background: rgba(var(--accent-rgb), 0.22);
+  border-color: rgba(var(--accent-rgb), 0.55);
+}
+
 .lb-rank {
   width: 24px;
   height: 24px;

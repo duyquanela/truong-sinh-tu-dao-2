@@ -89,6 +89,18 @@
         safeChoices: 0, riskyChoices: 0, stealthUses: 0, surgeUses: 0,
         nightVisits: 0, morningVisits: 0, breathExercises: 0, sleepRituals: 0, lanternsSent: 0
       },
+      linhThuc: {
+        phaChap: '',
+        lapTam: '',
+        daoNiem: '',
+        veins: { tinh: 0, dinh: 0, duong: 0, minh: 0, thien: 0 },
+        streak: 0,
+        bestStreak: 0,
+        lastCheckInDate: null,
+        lastCheckInMode: null,
+        tranTamCount: 0,
+        lastTranTamMs: null
+      },
       sleepPact: null,
       breatheStartedAtMs: null,
       lastBreatheCompletedMs: null,
@@ -153,6 +165,26 @@
           nightVisits: 0, morningVisits: 0, breathExercises: 0, sleepRituals: 0, lanternsSent: 0
         }, raw.personality)
       : st.personality;
+    const rawLt = raw.linhThuc && typeof raw.linhThuc === 'object' ? raw.linhThuc : {};
+    const rawVeins = rawLt.veins && typeof rawLt.veins === 'object' ? rawLt.veins : {};
+    st.linhThuc = {
+      phaChap: typeof rawLt.phaChap === 'string' ? rawLt.phaChap : '',
+      lapTam: typeof rawLt.lapTam === 'string' ? rawLt.lapTam : '',
+      daoNiem: typeof rawLt.daoNiem === 'string' ? rawLt.daoNiem : '',
+      veins: {
+        tinh: Number(rawVeins.tinh) || 0,
+        dinh: Number(rawVeins.dinh) || 0,
+        duong: Number(rawVeins.duong) || 0,
+        minh: Number(rawVeins.minh) || 0,
+        thien: Number(rawVeins.thien) || 0
+      },
+      streak: Number(rawLt.streak) || 0,
+      bestStreak: Number(rawLt.bestStreak) || 0,
+      lastCheckInDate: rawLt.lastCheckInDate ? String(rawLt.lastCheckInDate) : null,
+      lastCheckInMode: rawLt.lastCheckInMode === 'steady' || rawLt.lastCheckInMode === 'recover' ? rawLt.lastCheckInMode : null,
+      tranTamCount: Number(rawLt.tranTamCount) || 0,
+      lastTranTamMs: rawLt.lastTranTamMs ? Number(rawLt.lastTranTamMs) : null
+    };
     st.sleepPact = raw.sleepPact && raw.sleepPact.startedAtMs ? { startedAtMs: Number(raw.sleepPact.startedAtMs) } : null;
     st.breatheStartedAtMs = raw.breatheStartedAtMs ? Number(raw.breatheStartedAtMs) : null;
     st.lastBreatheCompletedMs = raw.lastBreatheCompletedMs ? Number(raw.lastBreatheCompletedMs) : null;
@@ -215,6 +247,7 @@
       createdWorlds: Object.freeze(st.createdWorlds.slice()),
       signatureArts: Object.freeze(st.signatureArts.slice()),
       personality: Object.freeze(Object.assign({}, st.personality)),
+      linhThuc: Object.freeze(Object.assign({}, st.linhThuc, { veins: Object.freeze(Object.assign({}, st.linhThuc.veins)) })),
       sleepPact: st.sleepPact ? Object.freeze(Object.assign({}, st.sleepPact)) : null,
       breatheStartedAtMs: st.breatheStartedAtMs,
       lastBreatheCompletedMs: st.lastBreatheCompletedMs,
@@ -547,6 +580,18 @@
     async drinkSpiritTea() {
       const res = await this._apiCall('tea_drink', {});
       return res.ok ? Object.assign({ ok: true }, res.actionResult || {}) : { ok: false, msg: res.msg, data: res.data };
+    }
+    async saveLinhThuc(payload) {
+      const res = await this._apiCall('linh_thuc_save', payload || {});
+      return res.ok ? Object.assign({ ok: true }, res.actionResult || {}) : { ok: false, msg: res.msg };
+    }
+    async checkInLinhThuc(mode) {
+      const res = await this._apiCall('linh_thuc_checkin', { mode: mode === 'recover' ? 'recover' : 'steady' });
+      return res.ok ? Object.assign({ ok: true }, res.actionResult || {}) : { ok: false, msg: res.msg };
+    }
+    async completeTranTam() {
+      const res = await this._apiCall('linh_thuc_trantam', {});
+      return res.ok ? Object.assign({ ok: true }, res.actionResult || {}) : { ok: false, msg: res.msg };
     }
     async setSoundscape(soundscape) {
       const res = await this._apiCall('set_soundscape', { soundscape });

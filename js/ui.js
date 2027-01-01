@@ -103,7 +103,28 @@
       spiritStageTag: document.getElementById('spiritStageTag'),
       spiritMoodTag: document.getElementById('spiritMoodTag'),
       btnDivination: document.getElementById('btnDivination'),
+      btnLinhThucOpen: document.getElementById('btnLinhThucOpen'),
       btnTeaOpen: document.getElementById('btnTeaOpen'),
+      modalLinhThuc: document.getElementById('modalLinhThuc'),
+      ltStreakBadge: document.getElementById('ltStreakBadge'),
+      ltReminderText: document.getElementById('ltReminderText'),
+      ltDaoNiemQuote: document.getElementById('ltDaoNiemQuote'),
+      ltTranTamCount: document.getElementById('ltTranTamCount'),
+      ltTranTamStage: document.getElementById('ltTranTamStage'),
+      ltTranTamOrb: document.getElementById('ltTranTamOrb'),
+      ltTranTamPhase: document.getElementById('ltTranTamPhase'),
+      ltTranTamSec: document.getElementById('ltTranTamSec'),
+      ltTranTamHint: document.getElementById('ltTranTamHint'),
+      btnLtTranTam: document.getElementById('btnLtTranTam'),
+      ltCheckInStatus: document.getElementById('ltCheckInStatus'),
+      btnLtCheckSteady: document.getElementById('btnLtCheckSteady'),
+      btnLtCheckRecover: document.getElementById('btnLtCheckRecover'),
+      ltVeinsList: document.getElementById('ltVeinsList'),
+      ltPhaChapInput: document.getElementById('ltPhaChapInput'),
+      ltLapTamInput: document.getElementById('ltLapTamInput'),
+      ltDaoNiemInput: document.getElementById('ltDaoNiemInput'),
+      btnLtSave: document.getElementById('btnLtSave'),
+      btnCloseLinhThuc: document.getElementById('btnCloseLinhThuc'),
       btnSoundscapeOpen: document.getElementById('btnSoundscapeOpen'),
       btnLanternOpen: document.getElementById('btnLanternOpen'),
       btnBreatheOpen: document.getElementById('btnBreatheOpen'),
@@ -519,6 +540,217 @@
     });
 
     // --- 🍵 Hòa Trà Ngộ Đạo (1 lần/ngày) ---
+    // --- 🌱 Linh Thức (Tĩnh · Định · Dưỡng · Minh · Thiện · Trấn Tâm 15s · Tự Soi Hồi Tâm) ---
+    const LINH_THUC_VEINS = [
+      { key: 'tinh', icon: '🌊', name: 'Tĩnh', src: 'Thở & Trấn Tâm', whisper: 'Nếu lòng hơi xao động, dừng lại hít sâu 3 nhịp Trấn Tâm cho nhẹ vai nhé.' },
+      { key: 'dinh', icon: '🎯', name: 'Định', src: 'Bế Quan Tập Trung', whisper: 'Khi cần tập trung học hay làm việc, mở 1 phiên Bế Quan ngắn để mạch Định thêm vững.' },
+      { key: 'duong', icon: '🌙', name: 'Dưỡng', src: 'An Giấc Dưỡng Thần', whisper: 'Mạch Dưỡng đang hơi mỏng — tối nay thử tắt máy sớm hơn một chút nhé.' },
+      { key: 'minh', icon: '🪞', name: 'Minh', src: 'Tự Soi Hồi Tâm', whisper: 'Mỗi ngày dành 5 giây Tự Soi 1 chạm để mạch Minh sáng dần nhé.' },
+      { key: 'thien', icon: '🏮', name: 'Thiện', src: 'Hòa Trà & Đèn Trời', whisper: 'Rảnh tay nhấp chén Linh Trà hoặc thả một chiếc Đèn Trời ấm áp cho nhẹ lòng nhé.' }
+    ];
+
+    let tranTamTimer = null;
+    function stopTranTamUI() {
+      if (tranTamTimer) { clearInterval(tranTamTimer); tranTamTimer = null; }
+      if (el.ltTranTamStage) el.ltTranTamStage.style.display = 'none';
+      if (el.ltTranTamOrb) el.ltTranTamOrb.className = 'lt-trantam-orb';
+      if (el.btnLtTranTam) {
+        el.btnLtTranTam.disabled = false;
+        el.btnLtTranTam.textContent = '🌊 Dừng 15 Giây · Kéo Bình Tĩnh Lại';
+      }
+    }
+
+    function getVeinTierCap(val) {
+      if (val < 50) return 50;
+      if (val < 150) return 150;
+      if (val < 400) return 400;
+      if (val < 1000) return 1000;
+      return Math.ceil(val / 500) * 500 + 500;
+    }
+
+    function renderLinhThucModal(syncInputs = false) {
+      const st = engine.state;
+      const lt = st.linhThuc || {
+        phaChap: '', lapTam: '', daoNiem: '',
+        veins: { tinh: 0, dinh: 0, duong: 0, minh: 0, thien: 0 },
+        streak: 0, bestStreak: 0, lastCheckInDate: null, lastCheckInMode: null, tranTamCount: 0
+      };
+      const veins = lt.veins || { tinh: 0, dinh: 0, duong: 0, minh: 0, thien: 0 };
+      const today = new Date().toISOString().slice(0, 10);
+      const checkedToday = lt.lastCheckInDate === today;
+
+      if (el.ltStreakBadge) {
+        const bestNote = lt.bestStreak > lt.streak ? ` (đỉnh ${lt.bestStreak})` : '';
+        el.ltStreakBadge.textContent = `🕊️ ${lt.streak || 0} ngày${bestNote}`;
+      }
+      if (el.ltTranTamCount) {
+        el.ltTranTamCount.textContent = `${lt.tranTamCount || 0} lần`;
+      }
+
+      // Gentle non-surveillance whisper based purely on lowest vein
+      let lowest = LINH_THUC_VEINS[0];
+      for (const v of LINH_THUC_VEINS) {
+        if ((Number(veins[v.key]) || 0) < (Number(veins[lowest.key]) || 0)) lowest = v;
+      }
+      if (el.ltReminderText) el.ltReminderText.textContent = lowest.whisper;
+
+      if (el.ltDaoNiemQuote) {
+        const quoteParts = [];
+        if (lt.daoNiem) quoteParts.push(`“${lt.daoNiem}”`);
+        if (lt.lapTam) quoteParts.push(`Rèn: ${lt.lapTam}`);
+        if (lt.phaChap) quoteParts.push(`Bớt: ${lt.phaChap}`);
+        if (quoteParts.length) {
+          el.ltDaoNiemQuote.textContent = quoteParts.join(' · ');
+          el.ltDaoNiemQuote.style.display = 'block';
+        } else {
+          el.ltDaoNiemQuote.style.display = 'none';
+        }
+      }
+
+      if (el.ltCheckInStatus) {
+        el.ltCheckInStatus.textContent = checkedToday
+          ? (lt.lastCheckInMode === 'recover' ? '✓ Đã Hồi Tâm hôm nay' : '✓ Đã Tự Soi hôm nay')
+          : 'Sẵn sàng';
+        el.ltCheckInStatus.className = checkedToday ? 'tag accent' : 'tag';
+      }
+      if (el.btnLtCheckSteady) el.btnLtCheckSteady.disabled = checkedToday;
+      if (el.btnLtCheckRecover) el.btnLtCheckRecover.disabled = checkedToday;
+
+      if (el.ltVeinsList) {
+        el.ltVeinsList.innerHTML = LINH_THUC_VEINS.map((v) => {
+          const val = Number(veins[v.key]) || 0;
+          const cap = getVeinTierCap(val);
+          const pct = Math.min(100, Math.round((val / cap) * 100));
+          return `
+            <div class="lt-vein-row">
+              <div class="lt-vein-head">
+                <span class="lt-vein-name">${v.icon} ${v.name}<span class="lt-vein-src">(${v.src})</span></span>
+                <span class="mono" style="color:var(--gold); font-size:11.5px">${val} / ${cap}</span>
+              </div>
+              <div class="lt-vein-track"><div class="lt-vein-fill" style="width:${pct}%"></div></div>
+            </div>`;
+        }).join('');
+      }
+
+      if (syncInputs) {
+        if (el.ltPhaChapInput) el.ltPhaChapInput.value = lt.phaChap || '';
+        if (el.ltLapTamInput) el.ltLapTamInput.value = lt.lapTam || '';
+        if (el.ltDaoNiemInput) el.ltDaoNiemInput.value = lt.daoNiem || '';
+      }
+    }
+
+    function openLinhThucModal() {
+      stopTranTamUI();
+      renderLinhThucModal(true);
+      el.modalLinhThuc?.classList.add('open');
+    }
+
+    el.btnLinhThucOpen?.addEventListener('click', openLinhThucModal);
+    el.mindStateChip?.addEventListener('click', openLinhThucModal);
+    el.mindStateChip?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLinhThucModal(); }
+    });
+    el.btnCloseLinhThuc?.addEventListener('click', () => {
+      stopTranTamUI();
+      el.modalLinhThuc?.classList.remove('open');
+    });
+
+    document.querySelectorAll('.lt-chip-row').forEach((row) => {
+      const targetId = row.getAttribute('data-lt-target');
+      row.querySelectorAll('.lt-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const inp = targetId ? document.getElementById(targetId) : null;
+          if (inp) inp.value = chip.textContent.trim();
+        });
+      });
+    });
+
+    el.btnLtSave?.addEventListener('click', async () => {
+      if (!engine.saveLinhThuc) return;
+      const res = await engine.saveLinhThuc({
+        phaChap: el.ltPhaChapInput ? el.ltPhaChapInput.value.trim() : '',
+        lapTam: el.ltLapTamInput ? el.ltLapTamInput.value.trim() : '',
+        daoNiem: el.ltDaoNiemInput ? el.ltDaoNiemInput.value.trim() : ''
+      });
+      if (!res || !res.ok) showToast((res && res.msg) || 'Chưa lưu được Linh Thức.', 3400);
+      else {
+        showToast('🌱 Đã lưu Linh Thức của riêng bạn!', 3200);
+        renderLinhThucModal(false);
+        renderAll();
+      }
+    });
+
+    async function handleLinhThucCheckIn(mode) {
+      if (!engine.checkInLinhThuc) return;
+      const res = await engine.checkInLinhThuc(mode);
+      if (!res || !res.ok) {
+        showToast((res && res.msg) || 'Hôm nay đã Tự Soi rồi.', 3400);
+        return;
+      }
+      if (audio) audio.playJadeChime();
+      canvasScene.pulseSpiritOrb();
+      showToast(res.msg || '🪞 Tự Soi Linh Thức thành công!', 4400);
+      renderLinhThucModal(false);
+      renderAll();
+    }
+    el.btnLtCheckSteady?.addEventListener('click', () => handleLinhThucCheckIn('steady'));
+    el.btnLtCheckRecover?.addEventListener('click', () => handleLinhThucCheckIn('recover'));
+
+    el.btnLtTranTam?.addEventListener('click', () => {
+      if (tranTamTimer) return;
+      if (el.ltTranTamStage) el.ltTranTamStage.style.display = 'flex';
+      if (el.btnLtTranTam) {
+        el.btnLtTranTam.disabled = true;
+        el.btnLtTranTam.textContent = 'Đang Trấn Tâm (15s)...';
+      }
+      const lt = engine.state.linhThuc || {};
+      if (el.ltTranTamHint) {
+        el.ltTranTamHint.textContent = lt.daoNiem
+          ? `“${lt.daoNiem}”`
+          : 'Thả lỏng vai, để cơn nóng vội lùi lại một bước...';
+      }
+      const totalSec = 15;
+      const startedAt = Date.now();
+      let lastPhase = '';
+
+      const step = async () => {
+        const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+        if (elapsed >= totalSec) {
+          clearInterval(tranTamTimer);
+          tranTamTimer = null;
+          if (el.ltTranTamPhase) el.ltTranTamPhase.textContent = 'An Tĩnh';
+          if (el.ltTranTamSec) el.ltTranTamSec.textContent = '✓';
+          if (el.ltTranTamOrb) el.ltTranTamOrb.className = 'lt-trantam-orb';
+          const res = engine.completeTranTam ? await engine.completeTranTam() : { ok: true };
+          if (res && res.ok) {
+            if (audio) audio.playTempleBell(true);
+            canvasScene.pulseSpiritOrb();
+            showToast(res.msg || '🌊 Trấn Tâm hoàn tất (+8 mạch Tĩnh)!', 4600);
+            renderLinhThucModal(false);
+            renderAll();
+          } else {
+            showToast((res && res.msg) || 'Đã hoàn tất nhịp thở Trấn Tâm.', 3400);
+          }
+          setTimeout(() => stopTranTamUI(), 900);
+          return;
+        }
+        let phase = 'inhale';
+        let label = 'Hít Sâu';
+        let left = 5 - elapsed;
+        if (elapsed >= 5 && elapsed < 10) { phase = 'hold'; label = 'Giữ Nhẹ'; left = 10 - elapsed; }
+        else if (elapsed >= 10) { phase = 'exhale'; label = 'Thở Chậm'; left = 15 - elapsed; }
+        if (phase !== lastPhase) {
+          lastPhase = phase;
+          if (el.ltTranTamOrb) el.ltTranTamOrb.className = `lt-trantam-orb ${phase}`;
+          if (audio) audio.playJadeChime();
+        }
+        if (el.ltTranTamPhase) el.ltTranTamPhase.textContent = label;
+        if (el.ltTranTamSec) el.ltTranTamSec.textContent = `${left}s`;
+      };
+      step();
+      tranTamTimer = setInterval(step, 250);
+    });
+
     function renderTeaModal() {
       const st = engine.state;
       const today = new Date().toISOString().slice(0, 10);

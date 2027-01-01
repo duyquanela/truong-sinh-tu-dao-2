@@ -155,7 +155,7 @@
                 <span>⏱</span>
                 <span id="focusTimerText" class="mono">25:00</span>
               </div>
-              <div id="mindStateChip" class="stage-chip" title="Tâm Cảnh — tự lớn dần khi tu tâm dưỡng khí">
+              <div id="mindStateChip" class="stage-chip stage-chip-btn" role="button" tabindex="0" title="Chạm mở Linh Thức (Tĩnh · Định · Dưỡng · Minh · Thiện)">
                 <span id="mindStateChipText">🌱 Sơ Tâm</span>
               </div>
               <div class="stage-chip">
@@ -257,6 +257,7 @@
           </div>
 
           <div class="chat-tools-strip">
+            <button id="btnLinhThucOpen" type="button" class="tool-pill-btn tool-pill-linhthuc" title="Linh Thức — 5 mạch Tĩnh · Định · Dưỡng · Minh · Thiện, Trấn Tâm 15s &amp; Tự Soi Hồi Tâm">🌱 Linh Thức</button>
             <button id="btnTeaOpen" type="button" class="tool-pill-btn" title="Hòa Trà Ngộ Đạo (1 lần/ngày — +10% Linh Khí 30 phút &amp; +12 Tâm Cảnh)">🍵 Hòa Trà</button>
             <button id="btnSoundscapeOpen" type="button" class="tool-pill-btn" title="Bản Giao Hưởng Linh Khí — chọn âm cảnh thiên nhiên cùng Mặc Ngọc">🎶 Âm Cảnh</button>
             <button id="btnLanternOpen" type="button" class="tool-pill-btn" title="Thả &amp; nhặt Đèn Trời Truyền Âm từ các đạo hữu khác">🏮 Đèn Trời</button>
@@ -514,6 +515,85 @@
       <p class="modal-sub">Chọn âm cảnh thiên nhiên khi tĩnh tọa — hoặc nhắn trực tiếp cho Mặc Ngọc (VD: <em>"mở tiếng mưa rừng trúc"</em>, <em>"cho ta tiếng suối đêm"</em>).</p>
       <div id="soundscapeList" class="item-list" style="margin-bottom:12px"></div>
       <button id="btnCloseSoundscape" type="button" class="btn-subtle" style="width:100%; padding:10px">Đóng</button>
+    </div>
+  </div>
+
+  <div id="modalLinhThuc" class="modal-backdrop">
+    <div class="modal-box linh-thuc-modal">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px">
+        <h2 class="modal-title" style="margin:0">🌱 Linh Thức</h2>
+        <span id="ltStreakBadge" class="tag gold mono">🕊️ 0 ngày</span>
+      </div>
+      <p class="modal-sub" style="margin-bottom:10px">Tự rèn 5 mạch <strong>Tĩnh · Định · Dưỡng · Minh · Thiện</strong> nhẹ nhàng mỗi ngày — không chấm gắt, không giám sát.</p>
+
+      <div id="ltReminderCard" class="lt-whisper-card">
+        <div class="lt-whisper-label">✨ Lời nhắc dịu nhẹ từ Khí Linh</div>
+        <div id="ltReminderText" class="lt-whisper-text">Cứ thở đều và bước từng bước nhỏ mỗi ngày nhé.</div>
+        <div id="ltDaoNiemQuote" class="lt-quote" style="display:none"></div>
+      </div>
+
+      <div class="card lt-action-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px">
+          <strong style="font-size:13px; color:var(--accent)">🌊 Trấn Tâm Ngay (15 giây)</strong>
+          <span id="ltTranTamCount" class="tag mono">0 lần</span>
+        </div>
+        <div id="ltTranTamStage" class="lt-trantam-stage" style="display:none">
+          <div id="ltTranTamOrb" class="lt-trantam-orb">
+            <div id="ltTranTamPhase" class="breath-phase-label">Hít Vào</div>
+            <div id="ltTranTamSec" class="breath-count mono">5s</div>
+          </div>
+          <div id="ltTranTamHint" style="font-size:11.5px; color:var(--text-dim); margin-top:6px">Thả lỏng vai, để cơn nóng vội lùi lại một bước...</div>
+        </div>
+        <button id="btnLtTranTam" type="button" class="action-btn" style="width:100%; padding:9px">🌊 Dừng 15 Giây · Kéo Bình Tĩnh Lại</button>
+      </div>
+
+      <div class="card lt-action-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px">
+          <strong style="font-size:13px; color:var(--gold)">🪞 Tự Soi Hôm Nay</strong>
+          <span id="ltCheckInStatus" class="tag">Chưa soi</span>
+        </div>
+        <div style="display:flex; gap:8px">
+          <button id="btnLtCheckSteady" type="button" class="btn-primary-full" style="margin-top:0; flex:1; padding:9px; font-size:13px">🪞 Hôm Nay Giữ Vững</button>
+          <button id="btnLtCheckRecover" type="button" class="action-btn" style="flex:1; padding:9px; font-size:12.5px">🕊️ Hồi Tâm</button>
+        </div>
+        <div style="font-size:11px; color:var(--text-dim); margin-top:6px; text-align:center">Quên hay chệch nhịp không bị xóa chuỗi về 0 — bấm Hồi Tâm để nối lại mạch êm ái.</div>
+      </div>
+
+      <div class="card lt-action-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px">
+          <strong style="font-size:13px; color:var(--gold)">🌱 5 Mạch Linh Thức</strong>
+          <span style="font-size:11px; color:var(--text-dim)">Tự tăng từ hoạt động sẵn có</span>
+        </div>
+        <div id="ltVeinsList" class="lt-veins-list"></div>
+      </div>
+
+      <details id="ltSelfDetails" class="lt-details">
+        <summary class="lt-details-summary">✍️ Tự đặt Phá Chấp · Lập Tâm · Đạo Niệm cho riêng mình</summary>
+        <div class="lt-details-body">
+          <label class="field-label" for="ltPhaChapInput" style="margin-top:4px">Điều muốn bớt (Phá Chấp)</label>
+          <div class="lt-chip-row" data-lt-target="ltPhaChapInput">
+            <button type="button" class="lt-chip">Bớt thức khuya</button>
+            <button type="button" class="lt-chip">Bớt nóng nảy</button>
+            <button type="button" class="lt-chip">Bớt trì hoãn</button>
+          </div>
+          <input id="ltPhaChapInput" class="field-input" type="text" maxlength="60" placeholder="VD: Bớt lướt điện thoại khuya..." />
+
+          <label class="field-label" for="ltLapTamInput">Cách sống muốn rèn (Lập Tâm)</label>
+          <div class="lt-chip-row" data-lt-target="ltLapTamInput">
+            <button type="button" class="lt-chip">Ngủ trước 23h</button>
+            <button type="button" class="lt-chip">Học / đọc 25p mỗi ngày</button>
+            <button type="button" class="lt-chip">Nói lời nhẹ nhàng</button>
+          </div>
+          <input id="ltLapTamInput" class="field-input" type="text" maxlength="60" placeholder="VD: Giữ lòng điềm tĩnh trước mọi việc..." />
+
+          <label class="field-label" for="ltDaoNiemInput">Lời tự nhắc ngắn (Đạo Niệm)</label>
+          <input id="ltDaoNiemInput" class="field-input" type="text" maxlength="90" placeholder="VD: Chậm lại một nhịp, không có gì phải vội." />
+
+          <button id="btnLtSave" type="button" class="action-btn" style="width:100%; margin-top:10px; padding:9px">Lưu Linh Thức</button>
+        </div>
+      </details>
+
+      <button id="btnCloseLinhThuc" type="button" class="btn-subtle" style="width:100%; padding:10px; margin-top:10px">Đóng</button>
     </div>
   </div>
 
