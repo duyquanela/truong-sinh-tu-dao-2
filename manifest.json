@@ -1,19 +1,35 @@
 {
-  "name": "Trường Sinh Tu Đạo",
-  "short_name": "Trường Sinh",
-  "description": "Nhân vật tĩnh tọa hấp thu linh khí vô hạn cùng Khí Linh AI quân sư Cẩu Đạo.",
-  "start_url": "./index.html",
+  "id": "./",
+  "name": "Trường Sinh Tu Đạo 2",
+  "short_name": "Trường Sinh 2",
+  "description": "Game tu tiên thủy mặc tĩnh tọa hấp thu linh khí vô hạn cùng Khí Linh AI Mặc Ngọc — hỗ trợ cài App & chơi offline.",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
   "background_color": "#0b0e11",
-  "theme_color": "#0b0e11",
+  "theme_color": "#0a0d10",
   "lang": "vi",
+  "categories": ["games", "entertainment"],
   "icons": [
     {
-      "src": "assets/art/male_mortal.jpg",
-      "sizes": "512x512",
-      "type": "image/jpeg",
+      "src": "assets/art/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "assets/art/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/art/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

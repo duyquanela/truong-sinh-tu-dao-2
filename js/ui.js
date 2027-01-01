@@ -1858,6 +1858,53 @@
       renderAll();
     });
 
+    // ── PWA Install (Android Chrome 1-tap + iPhone Safari guide) & Offline SW ──
+    let deferredPwaPrompt = null;
+    const btnPwaInstall = document.getElementById('btnPwaInstall');
+    const isStandaloneApp = () =>
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true;
+    if (btnPwaInstall && isStandaloneApp()) btnPwaInstall.style.display = 'none';
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPwaPrompt = e;
+      if (btnPwaInstall) {
+        btnPwaInstall.style.display = '';
+        btnPwaInstall.title = '📲 Cài App Trường Sinh Tu Đạo 2 ngay!';
+      }
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredPwaPrompt = null;
+      if (btnPwaInstall) btnPwaInstall.style.display = 'none';
+      showToast('📲 Đã cài Trường Sinh Tu Đạo 2 ra Màn hình chính — hỗ trợ chơi offline!', 4000);
+    });
+    if (btnPwaInstall) {
+      btnPwaInstall.addEventListener('click', async () => {
+        if (isStandaloneApp()) {
+          showToast('✓ Bạn đang chơi ở chế độ App toàn màn hình rồi!', 3000);
+          return;
+        }
+        if (deferredPwaPrompt) {
+          try {
+            deferredPwaPrompt.prompt();
+            const res = await deferredPwaPrompt.userChoice;
+            if (res && res.outcome === 'accepted') {
+              showToast('📲 Đang cài Trường Sinh Tu Đạo 2 ra Màn hình chính…', 3500);
+            }
+            deferredPwaPrompt = null;
+            return;
+          } catch (_) {}
+        }
+        const isIOS = /iPad|iPhone|iPod/i.test(navigator.userAgent || '');
+        showToast(
+          isIOS
+            ? '📱 Trên iPhone/iPad (Safari): bấm nút Chia sẻ (⬆) ở thanh dưới → chọn "Thêm vào Màn hình chính" để cài App chơi offline!'
+            : '📲 Trên Chrome/Android: bấm menu (⋮) góc trên phải → chọn "Cài đặt ứng dụng / Thêm vào Màn hình chính" để chơi như App!',
+          5500
+        );
+      });
+    }
+
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
